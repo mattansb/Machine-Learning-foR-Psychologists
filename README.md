@@ -7,7 +7,7 @@
 [![](https://img.shields.io/badge/Language-R-blue.png)](http://cran.r-project.org/)
 [![](https://img.shields.io/badge/Language-Python-blue.png)](http://python.org/)
 
-<sub>*Last updated 2026-11-24.*</sub>
+<sub>*Last updated 2026-12-04.*</sub>
 
 This Github repo contains all lesson files for *Machine Learning in R
 and Python*. The goal is to impart students with the basic tools to
@@ -39,16 +39,26 @@ You will need:
 2.  [Positron](https://positron.posit.co/download)[^3].
 3.  The following packages and modules, listed by lesson:
 
+<div id="tbl-lessons">
+
+Table 1
+
+<div class="cell-output-display">
+
 | Lesson | R Packages | Python Modules |
 |:---|:---|:---|
-| [01 intro with regression](01%20intro%20with%20regression//) | `ISLR`, `tidymodels`, `stats`, `patchwork`, `kknn` | `numpy`, `pandas`, `plotnine`, `patsy`, `statsmodels`, `scipy`, `ISLP`, `sklearn` |
-| [02 cross validation](02%20cross%20validation//) | `tidymodels`, `kknn`, `finetune`, `ISLR`, `mirai`, `glue`, `modeldata`, `patchwork`, `datasets`, `tune`, `performance` | `pandas`, `plotnine`, `sklearn`, `ISLP`, `numpy` |
+| [01 intro with regression](01%20intro%20with%20regression//) | `ISLR`, `tidymodels`, `stats`, `patchwork`, `kknn` | `numpy`, `pandas`, `patsy`, `polars`, `statsmodels`, `ISLP`, `plotnine`, `scipy`, `mlfeatures`, `sklearn` |
+| [02 cross validation](02%20cross%20validation//) | `tidymodels`, `kknn`, `finetune`, `ISLR`, `mirai`, `glue`, `modeldata`, `patchwork`, `datasets`, `tune`, `performance` | `pandas`, `ISLP`, `plotnine`, `sklearn`, `numpy` |
 | [03 classification](03%20classification//) | `tidymodels`, `ISLR`, `stats`, `parameters`, `kknn`, `mirai`, `pak`, `MSBMisc`, `themis`, `patchwork`, `modeldata`, `probably`, `desirability2` | `numpy`, `pandas`, `plotnine`, `sklearn`, `ISLP`, `numpy`, `pandas`, `matplotlib`, `sklearn`, `palmerpenguins`, `pandas`, `plotnine`, `sklearn`, `imblearn`, `ISLP`, `numpy`, `pandas`, `plotnine`, `sklearn`, `ISLP` |
-| [04 the problem of over-dimensionality](04%20the%20problem%20of%20over-dimensionality//) | `stats`, `glmnet`, `tibble`, `ggplot2`, `hardhat`, `tidymodels`, `leaps`, `ISLR`, `MASS`, `insight`, `mirai`, `tidyr`, `vip`, `modeldata`, `kknn`, `mixOmics`, `pak`, `parsnip` |  |
-| [05 svm](05%20svm//) | `tidymodels`, `kernlab`, `mirai`, `ISLR`, `ISLR2` |  |
+| [04 the problem of over-dimensionality](04%20the%20problem%20of%20over-dimensionality//) | `stats`, `glmnet`, `tibble`, `ggplot2`, `hardhat`, `tidymodels`, `leaps`, `ISLR`, `MASS`, `insight`, `mirai`, `tidyr`, `vip`, `kknn`, `mixOmics`, `pak`, `parsnip` |  |
+| [05 svm](05%20svm//) | `tidymodels`, `kernlab`, `mirai`, `ISLR` |  |
 | [06 trees](06%20trees//) | `tidymodels`, `rpart`, `rpart.plot`, `mirai`, `ISLR`, `scales`, `vip`, `MASS`, `baguette`, `ranger`, `xgboost`, `forcats`, `randomForest`, `glue` |  |
 | [07 explanatory model analysis](07%20explanatory%20model%20analysis//) | `tidymodels`, `tailor`, `kknn`, `ranger`, `patchwork`, `DALEX`, `DALEXtra`, `marginaleffects`, `ISLR`, `datawizard`, `vip`, `randomForest` | `numpy`, `pandas`, `matplotlib`, `plotnine`, `sklearn`, `dalex`, `ISLP`, `palmerpenguins` |
-| [08 clustering](08%20clustering//) | `tidymodels`, `tidyclust`, `MSBMisc`, `tibble`, `Rtsne`, `ggrepel`, `philentropy`, `randomForest`, `cluster`, `fpc`, `pak`, `clusterpval`, `modeldata` | `pandas`, `numpy`, `matplotlib`, `seaborn`, `plotnine`, `sklearn`, `scipy`, `palmerpenguins` |
+| [08 clustering](08%20clustering//) | `tidymodels`, `tidyclust`, `MSBMisc`, `tibble`, `Rtsne`, `ggrepel`, `philentropy`, `randomForest`, `cluster`, `fpc`, `pak`, `clusterpval` | `matplotlib`, `numpy`, `pandas`, `seaborn`, `palmerpenguins`, `plotnine`, `scipy`, `sklearn` |
+
+</div>
+
+</div>
 
 <details>
 
@@ -107,11 +117,13 @@ You can install all the Python modules with the help of the
     imbalanced-learn>=0.13.0
     ISLP>=0.4.0
     matplotlib>=3.10.3
+    mlfeatures>=0.1.2
     numpy>=2.3.1
     palmerpenguins>=0.1.4
     pandas>=3.0.0
     patsy>=1.0.1
     plotnine>=0.15.0
+    polars>=1.31.0
     scikit-learn>=1.6.1
     scipy>=1.16.0
     seaborn>=0.13.2

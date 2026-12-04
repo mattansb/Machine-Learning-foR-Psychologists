@@ -1,12 +1,11 @@
 import numpy as np
 import pandas as pd
-from plotnine import *
-
 import patsy
+import polars as pl
 import statsmodels.formula.api as smf
-from scipy.stats import zscore  # noqa
-
 from ISLP import load_data
+from plotnine import *
+from scipy.stats import zscore  # noqa
 
 # Data Loading and Initial Preparation ------------------------------------
 
@@ -112,6 +111,7 @@ p = (
     + geom_abline(linetype="dashed", size=1)
     + labs(x="mpg", y="predicted")
     + theme_minimal()
+    + coord_fixed()
 )
 p.draw(show=True)
 
@@ -134,87 +134,81 @@ print(f"RMSE: {rmse_model:.3f}")
 # (See: https://scikit-learn.org/stable/index.html)
 
 # Let's load the functions and methods we need:
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import (
-    StandardScaler,
-    OneHotEncoder,
-    FunctionTransformer,
+from mlfeatures import (
+    Recipe,
+    RecipeTransformer,
+    StepDrop,
+    StepDummy,
+    StepInteract,
+    StepNormalize,
 )
-from sklearn.compose import ColumnTransformer
-from sklearn.pipeline import Pipeline
+from mlfeatures import Selectors as s
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import r2_score, root_mean_squared_error
-from sklearn import set_config
-
-set_config(display="diagram", transform_output="pandas")
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
 
 # It also provides various tools for model fitting, data preprocessing, model
 # selection, model evaluation, and many other utilities...
+# However, for preprocessing, we will use mlfeatures.
+
+# Also, we will use polars for data handling.
+Auto = pl.DataFrame(Auto)
 
 
 ## 1) Split the data ----------------------------------------------
 
-# Let's first list our outcome and predictors:
-outcome = "mpg"
-features = ["weight", "origin", "horsepower"]
-
-X_train, X_test, y_train, y_test = train_test_split(
-    Auto[features], Auto[outcome], train_size=0.7, random_state=1111
+Auto_train, Auto_test = train_test_split(
+    Auto, train_size=0.7, random_state=1111
 )
-print(X_train.shape)
-print(X_test.shape)
+
+print(Auto_train.height)
+print(Auto_test.height)
 
 
 ## 2) Specify the model and Preprocessing ---------------------------------
 
 ### i. Preprocessing ---------------------------------
 
-# We will create a few preprocessors using ColumnTransformer() and Pipeline().
-# - ColumnTransformer() builds a set of instructions for how to treat specific
-#   columns. These instructions - transformers - are run in parrallel, and each
-#   can be trained with a fit() method and then be applied with a transform()
-#   method.
-# - Pipeline() builds a set of step that will be applied to data *sequentially*
-#   to data. Each step is trained with a fit() method and the applied with a
-#   transform method().
+# This is done by adding "steps" to the recipe - how should variables be
+# processed *prior* to the model fitting.
 
-ct = ColumnTransformer(
-    transformers=[
-        # - produce dummy variables for origin
-        ("dummy", OneHotEncoder(drop="first", sparse_output=False), ["origin"]),
-        # - weight is standardized
-        ("z", StandardScaler(), ["weight"]),
-    ],
-    remainder="passthrough",
-)
-
-
-def f_interact(x):
-    """
-    This function takes a data frame, then adds a column
-    that is the product of z__weight and remainder__horsepower
-    """
-    x_out = x.copy()
-    x_out["int"] = x_out["z__weight"] * x_out["remainder__horsepower"]
-    return x_out
-
-
-# CHAIN them all together:
-preprocessor = Pipeline(
-    steps=[("coltrans", ct), ("int", FunctionTransformer(f_interact))]
+# There are many prepossessing "steps" we can take:
+# https://tidymodels.github.io/mlfeatures/reference/
+# For example, here we want:
+preprocessor = (
+    Recipe(
+        target="mpg",
+        features=["origin", "weight", "horsepower"],
+    )
+    # (drop unused columns)
+    .add(StepDrop(~s.has_role("target") & ~s.has_role("feature")))
+    # - origin is a categorical variable, so we need to (1) convert it to a
+    # factor, and (2) dummy code it
+    .add(StepDummy(s.col("origin")))
+    # - weight is standardized
+    .add(StepNormalize(s.col("weight")))
+    # - adding an interaction between (standardized) weight and horsepower
+    .add(StepInteract(s.col("horsepower", "weight"), keep_original_cols=True))
 )
 
 # This is quite verbose compared to the formula interface, but will come in
 # handy with more complicated preprocessing steps.
+
 print(preprocessor)
 
 # Right now, the transformer is just a list of general instructions. To get a
 # transformer with specific instructions, we need to train the transformer.
-preprocessor.fit(X_train, y_train)
+
+# Right now, the recipe is just a list of general instructions. To get a recipe
+# with specific instruction steps, we need to train the recipe. That is, we need
+# to "fit" the parameters of the recipe using some data:
+print(preprocessor.fit(Auto_train))
 
 
-# We can then pre-process any data we want:
-print(preprocessor.transform(X_train))
+# We can then use the trained recipe to transform some data into the shape we
+# want - remember that steps are applied sequentially!
+print(preprocessor.fit(Auto_train).transform(Auto_train))
 # Compare this to the model matrix above
 
 
@@ -230,13 +224,18 @@ reg = LinearRegression(fit_intercept=True)
 # Finally, we can combine the preprocessor and the model type to a pipeline -
 # together they tell us how data *should* be used to fit a model.
 linreg_pipe = Pipeline(
-    steps=[("preprocessor", preprocessor), ("regressor", reg)]
+    steps=[
+        ("preprocessor", RecipeTransformer(preprocessor)),
+        ("regressor", reg),
+    ]
 )
-
 print(linreg_pipe)
 
 
 ## 3) Fitting the model -------------------------------------------
+
+X_train = Auto_train.drop("mpg")
+y_train = Auto_train["mpg"]
 
 # Fitting the model is as easy as passing training data to the fit() method:
 linreg_pipe.fit(X_train, y_train)
@@ -244,19 +243,28 @@ linreg_pipe.fit(X_train, y_train)
 # We can extract the underlying model object:
 regressor = linreg_pipe.named_steps["regressor"]
 
-pd.DataFrame(
+
+coef_table = pl.DataFrame(
     {
+        "Coef": model.params.keys(),
         "statsmodels": model.params,
         "sklearn": np.concatenate(
-            (regressor.intercept_.reshape(1, 1), regressor.coef_.reshape(1, 5)),
+            (
+                regressor.intercept_.reshape(1, 1),
+                regressor.coef_[[2, 3, 1, 0, 4]].reshape(1, 5),  # reorder
+            ),
             axis=1,
         ).flatten(),
     }
 )
+print(coef_table)
 # (Why aren't these exactly the same? How is this related to bias or variance?)
 
 
 ### 4) Evaluate the model ------------------------------------------
+
+X_test = Auto_test.drop("mpg")
+y_test = Auto_test["mpg"]
 
 # Generate predictions on the prepared test data.
 y_pred = linreg_pipe.predict(X_test)
@@ -264,13 +272,14 @@ y_pred = linreg_pipe.predict(X_test)
 # are made.
 
 # Plot estimated values vs truth
-plot_data = pd.DataFrame({"y_pred": y_pred, "y_test": y_test.values})
+plot_data = pl.DataFrame({"y_pred": y_pred, "y_test": y_test})
 p = (
     ggplot(plot_data, aes(x="y_test", y="y_pred"))
     + geom_point()
     + geom_abline(linetype="dashed", size=1)
     + labs(x="mpg", y="predicted")
     + theme_minimal()
+    + coord_fixed()
 )
 p.draw(show=True)
 

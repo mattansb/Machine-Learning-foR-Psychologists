@@ -1,27 +1,28 @@
-import numpy as np
-import pandas as pd
+import polars as pl
+from ISLP import load_data
+from mlfeatures import (
+    Recipe,
+    RecipeTransformer,
+    StepDrop,
+    StepDummy,
+)
+from mlfeatures import Selectors as s
 from plotnine import *
-from sklearn import set_config
 from sklearn.compose import ColumnTransformer
 from sklearn.metrics import r2_score, root_mean_squared_error
 from sklearn.model_selection import train_test_split
 from sklearn.neighbors import KNeighborsRegressor
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import (
-    OneHotEncoder,
     PowerTransformer,
-    StandardScaler,
+    StandardScaler,  # like StepNormalize
 )
-
-set_config(display="diagram", transform_output="pandas")
-
-from ISLP import load_data
 
 # Data Loading and Initial Preparation ------------------------------------
 
-Auto = load_data("Auto")
+Auto = pl.from_pandas(load_data("Auto"))
 # The Auto Dataset contains information about cars.
-print(Auto.info())
+print(Auto.schema)
 # For each car, the following vars were recorded:
 #  - cylinders
 #     Number of cylinders between 4 and 8
@@ -44,15 +45,11 @@ print(Auto.info())
 
 ## 1) Split the data ----------------------------------------------
 
-# Let's first list our outcome and predictors:
-outcome = "mpg"
-features = ["weight", "origin", "horsepower"]
-
-X_train, X_test, y_train, y_test = train_test_split(
-    Auto[features], Auto[outcome], train_size=0.7, random_state=1111
+Auto_train, Auto_test = train_test_split(
+    Auto, train_size=0.7, random_state=1111
 )
-print(X_train.shape)
-print(X_test.shape)
+print(Auto_train.height)
+print(Auto_test.height)
 
 
 # 2) Specify the model -------------------------------------------
@@ -73,16 +70,22 @@ neigh5 = KNeighborsRegressor(n_neighbors=5)
 # There are several ways to do this -
 # here's one.
 
-ct = ColumnTransformer(
+rec = (
+    Recipe(target="mpg", features=["weight", "origin", "horsepower"])
+    .add(StepDrop(~s.has_role("target") & ~s.has_role("feature")))
+    .add(StepDummy(s.col("origin")))
+)
+
+# The Yeo–Johnson transformation (a generalization of the Box-Cox
+# transformation) can be used to make highly skewed variables resemble a more
+# normal-like distribution, typically improving the performance of the model.
+# https://en.wikipedia.org/wiki/Power_transform#Yeo%E2%80%93Johnson_transformation
+# It requires the "training" of a Lambda parameter, which sklearn.preprocessing
+# finds for us.
+# This transformation isn't (yet) available in mlfeatures, so we use sk-learn's
+# ColumnTransformer preprocessing:
+yj = ColumnTransformer(
     transformers=[
-        ("dummy", OneHotEncoder(drop="first", sparse_output=False), ["origin"]),
-        # The Yeo–Johnson transformation (a generalization of the Box-Cox
-        # transformation) can be used to make highly skewed variables resemble
-        # a more normal-like distribution, typically improving the performance
-        # of the model.
-        # https://en.wikipedia.org/wiki/Power_transform#Yeo%E2%80%93Johnson_transformation
-        # It requires the "training" of a Lambda parameter, which
-        # sklearn.preprocessing finds for us.
         (
             "yj",
             PowerTransformer(method="yeo-johnson", standardize=False),
@@ -92,25 +95,35 @@ ct = ColumnTransformer(
     remainder="passthrough",
 )
 
-# CHAIN them all together:
-preprocessor = Pipeline(steps=[("coltrans", ct), ("z", StandardScaler())])
-# Note that the ORDER OF STEPS - where we put OneHotEncoder() determines if
-# the dummies will be z-scored!
+# CHAIN them all together: together they tell us how data *should* be used to
+# fit a model.
+knn_pipe = Pipeline(
+    steps=[
+        ("rec", RecipeTransformer(rec)),
+        ("yeojohnson", yj),
+        # (Note that the ORDER OF STEPS - where we put StepDummy()
+        # determines if the dummies will be z-scored!)
+        ("zscore", StandardScaler()),
+        ("regressor", neigh5),
+    ]
+)
 
 
 # Visualize distribution before and after transformation
-hp_original = X_train["horsepower"].values
-hp_transformed = preprocessor.fit_transform(X_train)["yj__horsepower"].values
+hp_original = Auto_train["horsepower"]
+hp_transformed = yj.fit_transform(Auto_train[["horsepower"]])
 
-plot_df = pd.DataFrame(
+plot_df = pl.DataFrame(
     {
-        "Horsepower": np.concatenate([hp_original, hp_transformed]),
+        "Horsepower": pl.concat(
+            [
+                hp_original.cast(pl.Float64),
+                pl.Series(hp_transformed.ravel()),
+            ]
+        ),
         "Type": ["Original"] * len(hp_original)
         + ["Standardized\nYeo-Johnson"] * len(hp_transformed),
     }
-)
-plot_df["Type"] = pd.Categorical(
-    plot_df["Type"], categories=["Original", "Standardized\nYeo-Johnson"]
 )
 
 p = (
@@ -123,30 +136,31 @@ p = (
 )
 p.draw(show=True)
 
-# Finally, we can combine the preprocessor and the regressor a pipeline -
-# together they tell us how data *should* be used to fit a model.
-knn_pipe = Pipeline(
-    steps=[("preprocessor", preprocessor), ("regressor", neigh5)]
-)
-
 
 ## 3) Fitting the model -------------------------------------------
 
 # Fitting the model is as easy as passing some data to the pipeline:
+X_train = Auto_train.drop("mpg")
+y_train = Auto_train["mpg"]
+
 knn_pipe.fit(X_train, y_train)
 
 ## 4) Predict and Evaluate the model -------------------------------
 
+X_test = Auto_test.drop("mpg")
+y_test = Auto_test["mpg"]
+
 # Generate predictions:
 y_pred = knn_pipe.predict(X_test)
 
-plot_data = pd.DataFrame({"y_pred": y_pred, "y_test": y_test})
+plot_data = pl.DataFrame({"y_pred": y_pred, "y_test": y_test})
 p = (
     ggplot(plot_data, aes(x="y_test", y="y_pred"))
     + geom_point()
     + geom_abline(linetype="dashed", size=1)
     + labs(x=r"Estimated: $\hat{mpg}$", y="Truth: mpg")
     + theme_minimal()
+    + coord_fixed()
 )
 p.draw(show=True)
 
