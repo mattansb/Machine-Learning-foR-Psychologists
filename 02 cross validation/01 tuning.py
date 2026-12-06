@@ -128,14 +128,12 @@ knn_tuned.fit(X_train, y_train)
 results_df = pl.DataFrame(knn_tuned.cv_results_)
 print("\nCross-validation results:")
 print(
-    results_df[
-        [
-            "param_regressor__n_neighbors",
-            "mean_test_r2",
-            "mean_test_rmse",
-            "mean_test_mae",
-        ]
-    ]
+    results_df.select(
+        "param_regressor__n_neighbors",
+        "mean_test_r2",
+        "mean_test_rmse",
+        "mean_test_mae",
+    )
 )
 
 # We can visualize the tuning results more easily
@@ -193,8 +191,8 @@ one_se = OneSERule(
     scorer="rmse",
 )
 
-params_oneSE = one_se.params(knn_tuned.cv_results_)
-print(f"\none-SE parameters: {params_oneSE}")
+params_one_se = one_se.params(knn_tuned.cv_results_)
+print(f"\none-SE parameters: {params_one_se}")
 # See also:
 # https://scikit-learn.org/stable/auto_examples/model_selection/plot_grid_search_refit_callable.html
 
@@ -206,7 +204,7 @@ knn_final_fit = knn_tuned.best_estimator_
 
 # We can set the new parameter values:
 knn_pipeline.set_params(
-    regressor__n_neighbors=params_oneSE["param_regressor__n_neighbors"]
+    regressor__n_neighbors=params_one_se["param_regressor__n_neighbors"]
 )
 # And retrain:
 knn_pipeline.fit(X_train, y_train)

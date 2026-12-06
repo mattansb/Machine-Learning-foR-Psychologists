@@ -197,13 +197,13 @@ one_se = OneSERule(
     scorer="mae",
 )
 
-params_oneSE = one_se.params(knn_tuner.cv_results_)
-print(f"\none-SE parameters: {params_oneSE}")
+params_one_se = one_se.params(knn_tuner.cv_results_)
+print(f"\none-SE parameters: {params_one_se}")
 
 #### Get OOS results -----------------------
 
 knn_pipeline.set_params(
-    regressor__n_neighbors=params_oneSE["param_regressor__n_neighbors"]
+    regressor__n_neighbors=params_one_se["param_regressor__n_neighbors"]
 )
 
 knn_oos = cross_validate(
@@ -249,7 +249,7 @@ cv_results_long = pl.concat(
 # Summary statistics
 cv_summary = cv_results_long.group_by(["model", "metric"]).agg(
     mean=pl.col("score").mean(),
-    std_err=pl.col("score").std() / pl.col("score").count().sqrt(),
+    std_err=pl.col("score").std() / pl.len().sqrt(),
 )
 
 # Plot:
@@ -302,7 +302,9 @@ print("=" * 60)
 for metric in ["r2", "mae"]:
     diff_col = f"diff_{metric}"
     mean_diff = cv_compare_lin2_knn[diff_col].mean()
-    se_diff = cv_compare_lin2_knn[diff_col].std() / np.sqrt(10)
+    se_diff = cv_compare_lin2_knn[diff_col].std() / np.sqrt(
+        cv_compare_lin2_knn.height
+    )
     lb = mean_diff - 1.96 * se_diff
     ub = mean_diff + 1.96 * se_diff
 
@@ -332,12 +334,11 @@ errors_linreg2 = y_train - linreg2_predictions
 errors_knn = y_train - knn_predictions
 
 # Create dataframe for plotting
-errors_df = pl.DataFrame(
-    {
-        "error": np.concatenate([errors_linreg2, errors_knn]),
-        "model": ["Linear Reg\n(complex)"] * len(errors_linreg2)
-        + ["KNN"] * len(errors_knn),
-    }
+errors_df = pl.concat(
+    [
+        pl.DataFrame({"error": errors_linreg2, "model": "Linear Reg\n(complex)"}),
+        pl.DataFrame({"error": errors_knn, "model": "KNN"}),
+    ]
 )
 
 p_errors = (

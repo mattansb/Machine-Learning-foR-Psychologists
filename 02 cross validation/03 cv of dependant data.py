@@ -1,4 +1,3 @@
-import numpy as np
 import polars as pl
 from mlfeatures import Recipe, RecipeTransformer, StepDrop, StepDummy, StepOther
 from mlfeatures import Selectors as s
@@ -81,6 +80,17 @@ has_overlap_grouped = (
 print(f"Countries overlap with grouped split: {has_overlap_grouped}")
 # Perfect! No countries in the test set appear in the training set.
 
+# Separate the outcome from the predictors (for all the splits)
+outcome = "average_daily_rate"
+X_train = ht_train.drop(outcome)
+y_train = ht_train[outcome]
+X_test = ht_test.drop(outcome)
+y_test = ht_test[outcome]
+X_train_standard = ht_train_standard.drop(outcome)
+y_train_standard = ht_train_standard[outcome]
+X_test_standard = ht_test_standard.drop(outcome)
+y_test_standard = ht_test_standard[outcome]
+
 
 # Assessing OOS performance using CV -----------------------------------------
 # One way to assess the out-of-sample (oos) performance of a model is to use
@@ -98,7 +108,7 @@ print(f"Countries overlap with grouped split: {has_overlap_grouped}")
 # folds would give NaNs when predicting on the held-out fold.
 recipe = (
     Recipe(
-        target="average_daily_rate",
+        target=outcome,
         features=[
             "adults",
             "children",
@@ -131,8 +141,8 @@ folds_standard = KFold(n_splits=5, shuffle=True, random_state=111)
 # Run cross-validation
 linreg_cv_standard = cross_validate(
     estimator=linreg_pipe,
-    X=ht_train.drop(["average_daily_rate"]),
-    y=ht_train["average_daily_rate"],
+    X=X_train,
+    y=y_train,
     cv=folds_standard,
     scoring=scorers_reg,
     return_train_score=False,
@@ -149,8 +159,8 @@ folds_grouped = GroupKFold(n_splits=5)
 # Run cross-validation with grouped folds
 linreg_cv_grouped = cross_validate(
     estimator=linreg_pipe,
-    X=ht_train.drop(["average_daily_rate"]),
-    y=ht_train["average_daily_rate"],
+    X=X_train,
+    y=y_train,
     cv=folds_grouped,
     groups=ht_train["country"],  # Specify the grouping variable
     scoring=scorers_reg,
@@ -191,52 +201,35 @@ print(cv_results)
 # True OOS Performance --------------------------------------------------
 
 # Train models using both splitting approaches
-linreg_standard = clone(linreg_pipe).fit(
-    ht_train_standard.drop(["average_daily_rate"]),
-    ht_train_standard["average_daily_rate"],
-)
-linreg_grouped = clone(linreg_pipe).fit(
-    ht_train.drop(["average_daily_rate"]), ht_train["average_daily_rate"]
-)
+linreg_standard = clone(linreg_pipe).fit(X_train_standard, y_train_standard)
+linreg_grouped = clone(linreg_pipe).fit(X_train, y_train)
 
 # Get predictions on the matching test set of each split:
 # - the standard split's model is tested on its own (leaky) test set
 # - the grouped split's model is tested on its own (countries never seen) test set
-y_test_standard = ht_test_standard["average_daily_rate"]
-y_pred_standard = linreg_standard.predict(
-    ht_test_standard.drop(["average_daily_rate"])
-)
-y_pred_grouped = linreg_grouped.predict(ht_test.drop(["average_daily_rate"]))
+y_pred_standard = linreg_standard.predict(X_test_standard)
+y_pred_grouped = linreg_grouped.predict(X_test)
 
 # Calculate performance metrics
-print("\nTest set performance (Grouping Ignored):")
-print(f"  Rsq: {r2_score(y_test_standard, y_pred_standard):.4f}")
-print(
-    f"  RMSE: {root_mean_squared_error(y_test_standard, y_pred_standard):.4f}"
-)
-
-print("\nTest set performance (Grouping Respected):")
-print(f"  Rsq: {r2_score(ht_test['average_daily_rate'], y_pred_grouped):.4f}")
-print(
-    f"  RMSE: {root_mean_squared_error(ht_test['average_daily_rate'], y_pred_grouped):.4f}"
-)
+for approach, y_true, y_pred in [
+    ("Grouping Ignored", y_test_standard, y_pred_standard),
+    ("Grouping Respected", y_test, y_pred_grouped),
+]:
+    print(f"\nTest set performance ({approach}):")
+    print(f"  Rsq: {r2_score(y_true, y_pred):.4f}")
+    print(f"  RMSE: {root_mean_squared_error(y_true, y_pred):.4f}")
 # Again: ignoring grouping overestimates true OOS performance!
 
 # Create dataframe for plotting predictions
-pred_df = pl.DataFrame(
-    {
-        "predicted": np.concatenate([y_pred_standard, y_pred_grouped]),
-        "actual": np.concatenate(
-            [
-                y_test_standard.to_numpy(),
-                ht_test["average_daily_rate"].to_numpy(),
-            ]
-        ),
-        "approach": (
-            ["Grouping Ignored"] * len(y_pred_standard)
-            + ["Grouping Respected"] * len(y_pred_grouped)
-        ),
-    }
+pred_df = pl.concat(
+    [
+        pl.DataFrame(
+            {"predicted": y_pred_standard, "actual": y_test_standard}
+        ).with_columns(approach=pl.lit("Grouping Ignored")),
+        pl.DataFrame(
+            {"predicted": y_pred_grouped, "actual": y_test}
+        ).with_columns(approach=pl.lit("Grouping Respected")),
+    ]
 )
 
 p_predictions = (
