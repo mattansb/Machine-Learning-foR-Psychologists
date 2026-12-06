@@ -8,14 +8,10 @@ from palmerpenguins import load_penguins
 from plotnine import *
 from scipy.cluster.hierarchy import dendrogram, fcluster, linkage
 from scipy.spatial.distance import pdist, squareform
-from sklearn import set_config
 from sklearn.cluster import KMeans
 from sklearn.manifold import TSNE
 from sklearn.metrics import silhouette_samples, silhouette_score
 from sklearn.preprocessing import StandardScaler
-
-# Configure sklearn to output pandas DataFrames
-set_config(transform_output="pandas")
 
 # Learn more at:
 # https://scikit-learn.org/stable/modules/clustering.html

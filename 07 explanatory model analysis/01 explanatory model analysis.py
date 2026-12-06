@@ -1,33 +1,26 @@
+import dalex as dx
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
+from ISLP import load_data
+from palmerpenguins import load_penguins
 from plotnine import *
-
-from sklearn.model_selection import train_test_split
-from sklearn.neighbors import KNeighborsRegressor
-from sklearn.pipeline import Pipeline
 from sklearn.compose import (
     ColumnTransformer,
     TransformedTargetRegressor,
     make_column_selector,
 )
-from sklearn.preprocessing import (
-    StandardScaler,
-    OneHotEncoder,
-    FunctionTransformer,
-)
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.inspection import PartialDependenceDisplay
-from sklearn import set_config
-
-import dalex as dx
-
-from ISLP import load_data
-from palmerpenguins import load_penguins
-
-# Configure sklearn to output pandas DataFrames
-set_config(transform_output="pandas")
+from sklearn.model_selection import train_test_split
+from sklearn.neighbors import KNeighborsRegressor
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import (
+    FunctionTransformer,
+    OneHotEncoder,
+    StandardScaler,
+)
 
 # Regression ------------------------------------------------------------------
 
