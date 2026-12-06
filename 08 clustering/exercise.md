@@ -11,10 +11,14 @@ data("oils", package = "modeldata")
 ```
 
 ```Python
+import polars as pl
+from sklearn.datasets import load_wine
+
 wine = load_wine(as_frame=True)
-wine_data = wine.data
-wine_data["target"] = wine.target.astype("category")
-print(wine_data.info())
+wine_data = pl.from_pandas(wine.data).with_columns(
+    pl.from_pandas(wine.target).cast(pl.String).cast(pl.Categorical)
+)
+print(wine_data.schema)
 ```
 
 1. Build a t-SNE plot based on all columns (minus the true class).
