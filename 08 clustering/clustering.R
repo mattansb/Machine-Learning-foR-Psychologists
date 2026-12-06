@@ -5,6 +5,7 @@ library(tidyclust)
 # https://tidyclust.tidymodels.org/index.html
 
 library(MSBMisc) # for jaccard index and prediction strength metrics
+# TODO: move to utils.R
 
 # The Data ---------------------------------------
 

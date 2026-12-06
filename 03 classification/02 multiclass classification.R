@@ -124,9 +124,10 @@ penguins.test_predictions |>
 # (ROC-AUC is averaged using Hand & Till method.)
 
 # I also provide here a function to produce event-wise - not averaging!
-# pak::pak("github::mattansb/MSBMisc")
+source("utils.R")
+
 penguins.test_predictions |>
-  MSBMisc::metric_by_event(
+  metric_by_event(
     mset_class,
     truth = species,
     estimate = .pred_class,

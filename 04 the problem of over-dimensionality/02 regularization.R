@@ -107,7 +107,7 @@ coef(ridge_eng, s = 0)
 plot(ridge_eng, sign.lambda = 1)
 
 # Build a function to plot the coefficients with different lambda (s) values
-source("_tpoo_utils.R")
+source("utils.R")
 
 # Parameters get smaller as lambda rises:
 plot_glmnet_coef(ridge_eng)

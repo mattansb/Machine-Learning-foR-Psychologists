@@ -83,7 +83,7 @@ coef(regfit.full, id = 9)
 
 # the leaps package doesn't provide a predict method for `regsubsets` objects.
 # Se we will define one ourselves
-source("_tpoo_utils.R")
+source("utils.R")
 
 Hitters.test <- testing(splits)
 
