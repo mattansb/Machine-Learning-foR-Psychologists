@@ -1,8 +1,14 @@
-import pandas as pd
+import polars as pl
 from ISLP import load_data
+from mlfeatures import (
+    Recipe,
+    RecipeTransformer,
+    StepDrop,
+    StepDummy,
+    StepNormalize,
+)
+from mlfeatures import Selectors as s
 from plotnine import *
-from sklearn import set_config
-from sklearn.compose import ColumnTransformer
 from sklearn.metrics import (
     make_scorer,
     mean_absolute_error,
@@ -16,26 +22,17 @@ from sklearn.model_selection import (
 )
 from sklearn.neighbors import KNeighborsRegressor
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
-
-set_config(display="diagram")
-
 
 # The data and problem ----------------------------------------------------
 
 # Wage dataset contains information about wage and other characteristics of 3000
 # male workers in the Mid-Atlantic region.
-Wage = load_data("Wage")
-help(Wage)
-
-# Define outcome and predictors
-outcome = "wage"
-# Remove logwage - we wouldn't want this! (why?)
-features = [col for col in Wage.columns if col not in ["wage", "logwage"]]
+Wage = pl.from_pandas(load_data("Wage"))
+print(Wage.schema)
 
 # Data Splitting (70%):
-X_train, X_test, y_train, y_test = train_test_split(
-    Wage[features], Wage[outcome], train_size=0.7, random_state=20251201
+Wage_train, Wage_test = train_test_split(
+    Wage, train_size=0.7, random_state=20251201
 )
 
 # We'll use KNN - but we will use resampling methods to find K!
@@ -49,31 +46,21 @@ X_train, X_test, y_train, y_test = train_test_split(
 knn_spec = KNeighborsRegressor()
 
 # Define the preprocessor
-# Identify categorical and numerical columns
-cat_cols = X_train.select_dtypes(
-    include=["object", "category"]
-).columns.tolist()
-
-# First, dummy code categorical predictors
-ct = ColumnTransformer(
-    transformers=[
-        ("cat", OneHotEncoder(drop="first", sparse_output=False), cat_cols),
-    ],
-    remainder="passthrough",  # Keep numerical columns as-is for now
-)
-
-# Then, standardize ALL predictors (including dummy coded ones)
-# KNN requires standardization of predictors
-preprocessor = Pipeline(
-    steps=[
-        ("dummy", ct),
-        ("scaler", StandardScaler()),
-    ]
+recipe = (
+    Recipe(target="wage")
+    # Remove logwage - we wouldn't want this! (why?)
+    # Remove region - it has a single level
+    .add(StepDrop(s.col("logwage", "region")))
+    # First, dummy code categorical predictors
+    .add(StepDummy(s.nominal_features()))
+    # Then, standardize ALL predictors (including dummy coded ones)
+    # KNN requires standardization of predictors
+    .add(StepNormalize(s.numeric_features()))
 )
 
 # Create a pipeline
 knn_pipeline = Pipeline(
-    steps=[("preprocessor", preprocessor), ("regressor", knn_spec)]
+    steps=[("preprocessor", RecipeTransformer(recipe)), ("regressor", knn_spec)]
 )
 
 print(knn_pipeline)
@@ -129,13 +116,16 @@ knn_tuned = GridSearchCV(
     n_jobs=-1,  # use all available cores
 )
 
+y_train = Wage_train["wage"]
+X_train = Wage_train.drop(["wage"])
+
 knn_tuned.fit(X_train, y_train)
 
 
 #### View results ---------------------
 
 # Extract the OOS results:
-results_df = pd.DataFrame(knn_tuned.cv_results_)
+results_df = pl.DataFrame(knn_tuned.cv_results_)
 print("\nCross-validation results:")
 print(
     results_df[
@@ -149,29 +139,31 @@ print(
 )
 
 # We can visualize the tuning results more easily
-results_long = results_df.melt(
-    id_vars=["param_regressor__n_neighbors"],
-    value_vars=["mean_test_r2", "mean_test_rmse", "mean_test_mae"],
-    var_name="metric",
-    value_name="value",
+results_long = results_df.unpivot(
+    on=["mean_test_r2", "mean_test_rmse", "mean_test_mae"],
+    index=["param_regressor__n_neighbors"],
+    variable_name="metric",
+    value_name="score",
+).with_columns(
+    # Adjust RMSE and MAE to be positive for plotting
+    # (since they were negative for scoring)
+    score=pl.when(pl.col("metric").is_in(["mean_test_rmse", "mean_test_mae"]))
+    .then(-pl.col("score"))
+    .otherwise(pl.col("score")),
+    # Rename metrics for better labels
+    metric=pl.col("metric").replace(
+        {
+            "mean_test_r2": "Rsq",
+            "mean_test_rmse": "RMSE",
+            "mean_test_mae": "MAE",
+        }
+    ),
 )
-
-# Adjust RMSE and MAE to be positive for plotting (since they were negative for scoring)
-mask = results_long["metric"].isin(["mean_test_rmse", "mean_test_mae"])
-results_long.loc[mask, "value"] = -results_long.loc[mask, "value"]
-
-# Rename metrics for better labels
-metric_labels = {
-    "mean_test_r2": "Rsq",
-    "mean_test_rmse": "RMSE",
-    "mean_test_mae": "MAE",
-}
-results_long["metric"] = results_long["metric"].map(metric_labels)
 
 p = (
     ggplot(
         results_long,
-        aes(x="param_regressor__n_neighbors", y="value", group="metric"),
+        aes(x="param_regressor__n_neighbors", y="score", group="metric"),
     )
     + geom_line()
     + geom_point()
@@ -192,18 +184,17 @@ print(f"Best RMSE: {-knn_tuned.best_score_:.3f}")
 # The one-SE rule (selecting the simplest model within one standard error of the
 # best model) is not directly implemented in scikit-learn - so we need a little
 # helper:)
-from one_se_rule import *
+from utils import OneSERule
 
-low_complexity_k = make_one_se_rule_selector(
-    n_fold=10,
-    by=["param_regressor__n_neighbors"],
+# This can also be passed to GridSearchCV(refit=one_se)
+one_se = OneSERule(
+    by="param_regressor__n_neighbors",
     ascending=False,
     scorer="rmse",
-    ret_index=False,
 )
 
-params_oneSE = low_complexity_k(results_df)
-print(f"\none-SE parameters: {list(params_oneSE.param_regressor__n_neighbors)}")
+params_oneSE = one_se.params(knn_tuned.cv_results_)
+print(f"\none-SE parameters: {params_oneSE}")
 # See also:
 # https://scikit-learn.org/stable/auto_examples/model_selection/plot_grid_search_refit_callable.html
 
@@ -215,9 +206,7 @@ knn_final_fit = knn_tuned.best_estimator_
 
 # We can set the new parameter values:
 knn_pipeline.set_params(
-    regressor__n_neighbors=int(
-        params_oneSE.param_regressor__n_neighbors.iloc[0]
-    )
+    regressor__n_neighbors=params_oneSE["param_regressor__n_neighbors"]
 )
 # And retrain:
 knn_pipeline.fit(X_train, y_train)
@@ -225,6 +214,9 @@ knn_pipeline.fit(X_train, y_train)
 
 ## 4) Predict and evaluate -------------------------------------------------
 # On the test set.
+
+y_test = Wage_test["wage"]
+X_test = Wage_test.drop(["wage"])
 
 y_pred_test = knn_final_fit.predict(X_test)
 

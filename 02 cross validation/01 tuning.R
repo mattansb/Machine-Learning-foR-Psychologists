@@ -2,7 +2,7 @@ library(tidymodels)
 # library(kknn)
 # library(finetune)
 
-source("_cv_utils.R")
+source("utils.R")
 
 # The data and problem ----------------------------------------------------
 
