@@ -1,3 +1,4 @@
+import numpy as np
 import polars as pl
 from ISLP import load_data
 from mlfeatures import (
@@ -85,6 +86,7 @@ rec = (
 # This transformation isn't (yet) available in mlfeatures, so we use sk-learn's
 # ColumnTransformer preprocessing:
 yj = ColumnTransformer(
+    # A list of tuples: (name (str), transformer, columns (str list)
     transformers=[
         (
             "yj",
@@ -92,7 +94,8 @@ yj = ColumnTransformer(
             ["horsepower"],
         ),
     ],
-    remainder="passthrough",
+    # what to do with the other columns?
+    remainder="passthrough",  # passthrough = nothing
 )
 
 # CHAIN them all together: together they tell us how data *should* be used to
@@ -115,10 +118,10 @@ hp_transformed = yj.fit_transform(Auto_train[["horsepower"]])
 
 plot_df = pl.DataFrame(
     {
-        "Horsepower": pl.concat(
+        "Horsepower": np.concatenate(
             [
-                hp_original.cast(pl.Float64),
-                pl.Series(hp_transformed.ravel()),
+                hp_original,
+                hp_transformed.ravel(),
             ]
         ),
         "Type": ["Original"] * len(hp_original)

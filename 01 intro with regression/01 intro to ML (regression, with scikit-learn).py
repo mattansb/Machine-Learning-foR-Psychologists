@@ -98,7 +98,7 @@ model = smf.ols(
 # performs on the test set.
 
 # Generate predictions on the test set:
-Auto_test.mpg_pred = model.predict(Auto_test)
+Auto_test["mpg_pred"] = model.predict(Auto_test)
 
 
 # Plot estimated values vs truth
@@ -150,7 +150,7 @@ from sklearn.pipeline import Pipeline
 
 # It also provides various tools for model fitting, data preprocessing, model
 # selection, model evaluation, and many other utilities...
-# However, for preprocessing, we will use mlfeatures.
+# However, for preprocessing, we will mostly be using mlfeatures.
 
 # Also, we will use polars for data handling.
 Auto = pl.DataFrame(Auto)
@@ -170,8 +170,11 @@ print(Auto_test.height)
 
 ### i. Preprocessing ---------------------------------
 
-# This is done by adding "steps" to the recipe - how should variables be
-# processed *prior* to the model fitting.
+# sklearn provides the ColumnTransformer() function and transformers from the
+# sklearn.preprocessing module, however the mlfeatures library provides a tidyer
+# way of preprocessing. Both libraries can be used together (as we will see in
+# the next script) In mlfeatures we construct a recipe by adding "steps" - how
+# should variables be processed *prior* to the model fitting.
 
 # There are many prepossessing "steps" we can take:
 # https://tidymodels.github.io/mlfeatures/reference/
@@ -196,7 +199,6 @@ preprocessor = (
 # handy with more complicated preprocessing steps.
 
 print(preprocessor)
-
 # Right now, the transformer is just a list of general instructions. To get a
 # transformer with specific instructions, we need to train the transformer.
 
@@ -224,6 +226,7 @@ reg = LinearRegression(fit_intercept=True)
 # Finally, we can combine the preprocessor and the model type to a pipeline -
 # together they tell us how data *should* be used to fit a model.
 linreg_pipe = Pipeline(
+    # A list of tuples: (name, step)
     steps=[
         ("preprocessor", RecipeTransformer(preprocessor)),
         ("regressor", reg),
@@ -243,19 +246,18 @@ linreg_pipe.fit(X_train, y_train)
 # We can extract the underlying model object:
 regressor = linreg_pipe.named_steps["regressor"]
 
-
-coef_table = pl.DataFrame(
-    {
-        "Coef": model.params.keys(),
-        "statsmodels": model.params,
-        "sklearn": np.concatenate(
-            (
-                regressor.intercept_.reshape(1, 1),
-                regressor.coef_[[2, 3, 1, 0, 4]].reshape(1, 5),  # reorder
+coef_table = (
+    pl.from_pandas(model.params.reset_index())
+    .rename({"0": "statsmodels"})
+    .with_columns(
+        pl.Series(
+            "sklearn",
+            np.concatenate(
+                # (reordering the coefficients to match)
+                [[regressor.intercept_], regressor.coef_[[2, 3, 1, 0, 4]]]
             ),
-            axis=1,
-        ).flatten(),
-    }
+        )
+    )
 )
 print(coef_table)
 # (Why aren't these exactly the same? How is this related to bias or variance?)
