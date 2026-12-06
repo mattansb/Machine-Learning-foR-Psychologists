@@ -1,46 +1,48 @@
-import pandas as pd
-from plotnine import *
-
-from sklearn.model_selection import train_test_split
-from sklearn.metrics import confusion_matrix
-from sklearn.metrics import (
-    accuracy_score,
-    recall_score,
-    roc_curve,
-    roc_auc_score,
-)
-from sklearn.linear_model import LogisticRegression
-from sklearn.neighbors import KNeighborsClassifier
-from sklearn.dummy import DummyClassifier
-from sklearn.preprocessing import StandardScaler
-from sklearn import set_config
-
-from imblearn.under_sampling import RandomUnderSampler
+import polars as pl
 from imblearn.over_sampling import RandomOverSampler
 from imblearn.pipeline import Pipeline  # we need a different pipe!
-
+from imblearn.under_sampling import RandomUnderSampler
 from ISLP import load_data
-
-set_config(display="diagram")
-
+from mlfeatures import (
+    Recipe,
+    RecipeTransformer,
+    StepDropZeroVariance,
+    StepNormalize,
+)
+from mlfeatures import Selectors as s
+from plotnine import *
+from sklearn.dummy import DummyClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import (
+    accuracy_score,
+    confusion_matrix,
+    recall_score,
+    roc_auc_score,
+    roc_curve,
+)
+from sklearn.model_selection import train_test_split
+from sklearn.neighbors import KNeighborsClassifier
 
 # The Data & Problem --------------------------------------------------------
 
-Caravan = load_data("Caravan")
-print(Caravan.info())
+Caravan = pl.from_pandas(load_data("Caravan")).with_columns(
+    pl.col("Purchase").cast(pl.String).cast(pl.Categorical)
+)
+print(Caravan.shape)
 
 
 # Data Splitting
-outcome = "Purchase"
-features = Caravan.columns.difference(["Purchase"])  # all but the outcome
-
-X_train, X_test, y_train, y_test = train_test_split(
-    Caravan[features],
-    Caravan[outcome],
+Caravan_train, Caravan_test = train_test_split(
+    Caravan,
     train_size=0.7,
     random_state=20251202,
-    stratify=Caravan[outcome],
+    stratify=Caravan["Purchase"],
 )
+
+y_train = Caravan_train["Purchase"]
+X_train = Caravan_train.drop(["Purchase"])
+y_test = Caravan_test["Purchase"]
+X_test = Caravan_test.drop(["Purchase"])
 
 
 print(y_train.value_counts(normalize=True))
@@ -75,24 +77,20 @@ y_pred_proba_null = dummy_model.predict_proba(X_test)
 # )
 
 # Confusion matrix
-cm_null = confusion_matrix(y_test, y_pred_null, labels=["Yes", "No"])
+labels = dummy_model.classes_
+cm_null = confusion_matrix(y_test, y_pred_null, labels=labels)
 print("\nNull model confusion matrix:")
-print(pd.DataFrame(cm_null, index=["Yes", "No"], columns=["Yes", "No"]))
+print(
+    pl.DataFrame(cm_null, schema=labels).insert_column(0, pl.Series("", labels))
+)
 
 
 # But as we can see, we have no sensitivity!
-def specificity_score(y_true, y_pred):
-    # Specificity = TN / (TN + FP)
-    # For binary classification with pos_label, this is recall of negative class
-    tn, fp, fn, tp = confusion_matrix(
-        y_true, y_pred, labels=["No", "Yes"]
-    ).ravel()
-    return tn / (tn + fp) if (tn + fp) > 0 else 0
-
+from utils import specificity_score
 
 accuracy_null = accuracy_score(y_test, y_pred_null)
 sensitivity_null = recall_score(y_test, y_pred_null, pos_label="Yes")
-specificity_null = specificity_score(y_test, y_pred_null)
+specificity_null = specificity_score(y_test, y_pred_null, pos_label="Yes")
 
 print("\n" + "=" * 60)
 print("Null Model Performance:")
@@ -105,9 +103,17 @@ print("=" * 60)
 
 # Training with Imbalance Data --------------------------------------------
 
+# Standardize the predictors (KNN requires it), after dropping any constant
+# columns (which cannot be standardized)
+recipe = (
+    Recipe(target="Purchase")
+    .add(StepDropZeroVariance(s.numeric_features()))
+    .add(StepNormalize(s.numeric_features()))
+)
+
 knn_pipe = Pipeline(
     steps=[
-        ("z", StandardScaler()),
+        ("prep", RecipeTransformer(recipe)),
         ("classifier", KNeighborsClassifier(n_neighbors=10)),
     ]
 )
@@ -134,22 +140,23 @@ knn_pipe.fit(X_train, y_train)
 
 knn_down_pipe = Pipeline(
     steps=[
-        ("downsamp", RandomUnderSampler()),  # added here
-        ("z", StandardScaler()),
+        ("prep", RecipeTransformer(recipe).set_output(transform="pandas")),
+        ("downsamp", RandomUnderSampler(random_state=20251202)),  # added here
         ("classifier", KNeighborsClassifier(n_neighbors=10)),
     ]
 )
 
 knn_up_pipe = Pipeline(
     steps=[
-        ("upsamp", RandomOverSampler()),  # added here
-        ("z", StandardScaler()),
+        ("prep", RecipeTransformer(recipe).set_output(transform="pandas")),
+        ("upsamp", RandomOverSampler(random_state=20251202)),  # added here
         ("classifier", KNeighborsClassifier(n_neighbors=10)),
     ]
 )
 
 # Note these are imblearn.pipeline.Pipeline() and NOT
 # sklearn.pipeline.Pipeline()!
+# (The samplers do not support polars, so the recipe outputs a pandas frame.)
 
 knn_down_pipe.fit(X_train, y_train)
 knn_up_pipe.fit(X_train, y_train)
@@ -178,64 +185,46 @@ logit_fit.fit(X_train, y_train)
 # Comparing Results -------------------------------------------------------
 
 # Get predictions from all models
-y_pred_none = knn_pipe.predict(X_test)
-y_pred_proba_none = knn_pipe.predict_proba(X_test)
+models = {
+    "NULL": dummy_model,
+    "None": knn_pipe,
+    "Up": knn_up_pipe,
+    "Down": knn_down_pipe,
+    "Weights": logit_fit,
+}
 
-y_pred_up = knn_up_pipe.predict(X_test)
-y_pred_proba_up = knn_up_pipe.predict_proba(X_test)
-
-y_pred_down = knn_down_pipe.predict(X_test)
-y_pred_proba_down = knn_down_pipe.predict_proba(X_test)
-
-y_pred_weights = logit_fit.predict(X_test)
-y_pred_proba_weights = logit_fit.predict_proba(X_test)
+y_preds = {method: model.predict(X_test) for method, model in models.items()}
+y_pred_probas = {
+    method: model.predict_proba(X_test) for method, model in models.items()
+}
 
 
 # Calculate metrics for each method
-metrics_by_method = []
-for pred_class, method in zip(
-    [y_pred_null, y_pred_none, y_pred_up, y_pred_down, y_pred_weights],
-    ["NULL", "None", "Up", "Down", "Weights"],
-):
-    metrics_by_method.append(
-        {
-            "Method": method,
-            "Accuracy": accuracy_score(y_test, pred_class),
-            "Sensitivity": recall_score(
-                y_test,
-                pred_class,
-                pos_label="Yes",
-            ),
-            "Specificity": specificity_score(y_test, pred_class),
-        }
-    )
+metrics_df = pl.DataFrame(
+    {
+        "Method": method,
+        "Accuracy": accuracy_score(y_test, y_pred),
+        "Sensitivity": recall_score(y_test, y_pred, pos_label="Yes"),
+        "Specificity": specificity_score(y_test, y_pred),
+    }
+    for method, y_pred in y_preds.items()
+)
 
-metrics_df = pd.DataFrame(metrics_by_method)
 print("\n" + "=" * 60)
 print("Performance Comparison:")
 print("=" * 60)
-print(metrics_df.to_string(index=False))
+print(metrics_df)
 print("=" * 60)
 # As we can see, the accuracy (and specificity) have dropped, but sensitivity is
 # higher.
 
 
 # We can also compare ROC curves and AUCs:
-roc_data = []
-for pred_proba, method in zip(
-    [
-        y_pred_proba_null,
-        y_pred_proba_none,
-        y_pred_proba_up,
-        y_pred_proba_down,
-        y_pred_proba_weights,
-    ],
-    ["NULL", "None", "Up", "Down", "Weights"],
-):
-    fpr, tpr, _ = roc_curve(y_test, pred_proba[:, 1], pos_label="Yes")
-    roc_data.append(pd.DataFrame({"fpr": fpr, "tpr": tpr, "Method": method}))
-
-roc_df = pd.concat(roc_data)
+roc_curves = []
+for method, y_pred_proba in y_pred_probas.items():
+    fpr, tpr, _ = roc_curve(y_test, y_pred_proba[:, 1], pos_label="Yes")
+    roc_curves.append(pl.DataFrame({"fpr": fpr, "tpr": tpr, "Method": method}))
+roc_df = pl.concat(roc_curves)
 
 p_roc = (
     ggplot(roc_df, aes(x="fpr", y="tpr", color="Method"))
@@ -255,15 +244,6 @@ p_roc = (
 p_roc.draw(show=True)
 
 # Calculate AUC for each method
-for pred_proba, method in zip(
-    [
-        y_pred_proba_null,
-        y_pred_proba_none,
-        y_pred_proba_up,
-        y_pred_proba_down,
-        y_pred_proba_weights,
-    ],
-    ["NULL", "None", "Up", "Down", "Weights"],
-):
-    auc = roc_auc_score(y_test, pred_proba[:, 1])
+for method, y_pred_proba in y_pred_probas.items():
+    auc = roc_auc_score(y_test, y_pred_proba[:, 1])
     print(f"  {method}: {auc:.3f}")

@@ -1,24 +1,20 @@
 import numpy as np
-import pandas as pd
+import polars as pl
+from ISLP import load_data
+from mlfeatures import Recipe, RecipeTransformer, StepDrop
+from mlfeatures import Selectors as s
 from plotnine import *
-
-from sklearn.model_selection import train_test_split
 from sklearn.linear_model import LogisticRegression
-from sklearn.pipeline import Pipeline
 from sklearn.metrics import (
     accuracy_score,
     confusion_matrix,
-    recall_score,
     f1_score,
-    roc_curve,
+    recall_score,
     roc_auc_score,
+    roc_curve,
 )
-from sklearn import set_config
-
-from ISLP import load_data
-
-set_config(display="diagram")
-
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
 
 # The data and problem ----------------------------------------------------
 
@@ -27,8 +23,8 @@ set_config(display="diagram")
 
 # Smarket dataset contains daily percentage returns for the S&P 500 stock index
 # between 2001 and 2005 (1,250 days).
-Smarket = load_data("Smarket")
-print(Smarket.info())
+Smarket = pl.from_pandas(load_data("Smarket"))
+print(Smarket.schema)
 # For each date, the following vars were recorded:
 # - Lag1--Lag5 - percentage returns for each of the five previous trading days.
 # - Volume - the number of shares traded on the previous day(in billions).
@@ -38,7 +34,7 @@ print(Smarket.info())
 # Assume the following classification task on the Smarket data:
 # predict Direction (Up/Down) using the features Lag1 and Lag2.
 # If we are not sure how Direction is coded we can use:
-print(Smarket.Direction.cat.categories)
+print(Smarket["Direction"].unique())
 
 print(Smarket["Direction"].value_counts())
 # The base rate probability:
@@ -46,15 +42,14 @@ print(Smarket["Direction"].value_counts(normalize=True))
 
 
 # Data Splitting (70%):
-features = ["Lag1", "Lag2", "Lag3"]
-outcome = "Direction"
-
-X_train, X_test, y_train, y_test = train_test_split(
-    Smarket[features],
-    Smarket[outcome],
-    train_size=0.7,
-    random_state=20251202,
+Smarket_train, Smarket_test = train_test_split(
+    Smarket, train_size=0.7, random_state=20251202
 )
+
+X_train = Smarket_train.drop(["Direction"])
+y_train = Smarket_train["Direction"]
+X_test = Smarket_test.drop(["Direction"])
+y_test = Smarket_test["Direction"]
 
 
 # We'll start by using a parametric method - logistic regression.
@@ -71,10 +66,19 @@ help(LogisticRegression)
 ## 2) Feature Preprocessing -------------------------------------------
 
 # Logistic regression does not require any preprocessing for numeric features -
-# and we're not creating any new features here. So we can proceed directly to
-# creating a simple pipeline.
+# and we're not creating any new features here. So the recipe only defines the
+# outcome and drops all the columns we don't want as predictors, and we can
+# proceed directly to creating a simple pipeline.
+recipe = Recipe(target="Direction", features=["Lag1", "Lag2", "Lag3"]).add(
+    StepDrop(~s.has_role("feature") & ~s.has_role("target"))
+)
 
-logit_pipeline = Pipeline(steps=[("classifier", logit_spec)])
+logit_pipeline = Pipeline(
+    steps=[
+        ("preprocessor", RecipeTransformer(recipe)),
+        ("classifier", logit_spec),
+    ]
+)
 
 print(logit_pipeline)
 
@@ -85,9 +89,9 @@ logit_fit = logit_pipeline.fit(X_train, y_train)
 
 # Extract coefficients
 classifier = logit_fit.named_steps["classifier"]
-coef_df = pd.DataFrame(
+coef_df = pl.DataFrame(
     {
-        "feature": features,
+        "feature": ["Lag1", "Lag2", "Lag3"],
         "coefficient": classifier.coef_[0],
         "odds_ratio": np.exp(classifier.coef_[0]),
     }
@@ -108,14 +112,15 @@ print("\nFirst 10 class predictions:", y_pred_class[:10])
 y_pred_proba = logit_fit.predict_proba(X_test)
 print("\nFirst 10 probability predictions:")
 print(y_pred_proba[:10])
-# These columns are the probabilistic predictions for each class. They add up to
-# 1 for each row.
+# These columns are the probabilistic predictions for each class.
+# They add up to 1 for each row.
 
 
 # Confusion matrix
-cm = confusion_matrix(y_test, y_pred_class, labels=["Down", "Up"])
+labels = ["Down", "Up"]
+cm = confusion_matrix(y_test, y_pred_class, labels=labels)
 print("\nConfusion matrix:")
-print(pd.DataFrame(cm, index=["Down", "Up"], columns=["Down", "Up"]))
+print(pl.DataFrame(cm, schema=labels).insert_column(0, pl.Series("", labels)))
 
 # Calculate metrics
 # In scikit-learn, we need to specify which class is "positive". By default,
@@ -141,7 +146,7 @@ print("=" * 60)
 fpr, tpr, thresholds = roc_curve(y_test, y_pred_proba[:, 1], pos_label="Up")
 
 # Create dataframe for plotting
-roc_df = pd.DataFrame({"fpr": fpr, "tpr": tpr, "threshold": thresholds})
+roc_df = pl.DataFrame({"fpr": fpr, "tpr": tpr, "threshold": thresholds})
 
 p_roc = (
     ggplot(roc_df, aes(x="fpr", y="tpr"))
@@ -160,15 +165,14 @@ p_roc = (
 p_roc.draw(show=True)
 
 # Or at the Specificity-Sensitivity trade-off:
-roc_df["specificity"] = 1 - roc_df["fpr"]
-roc_df["sensitivity"] = roc_df["tpr"]
-
 # Reshape for plotting
-roc_long = pd.melt(
-    roc_df,
-    id_vars=["threshold"],
-    value_vars=["specificity", "sensitivity"],
-    var_name="metric",
+roc_long = roc_df.select(
+    "threshold",
+    specificity=1 - pl.col("fpr"),
+    sensitivity=pl.col("tpr"),
+).unpivot(
+    index="threshold",
+    variable_name="metric",
     value_name="value",
 )
 

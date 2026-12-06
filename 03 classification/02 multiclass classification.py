@@ -1,51 +1,53 @@
-import numpy as np
-import pandas as pd
-import matplotlib.pyplot as plt
-
-from sklearn.model_selection import (
-    train_test_split,
-    GridSearchCV,
-    StratifiedKFold,
+import polars as pl
+from mlfeatures import (
+    Recipe,
+    RecipeTransformer,
+    StepDrop,
+    StepDummy,
+    StepImputeMedian,
+    StepImputeMode,
+    StepNormalize,
 )
-from sklearn.neighbors import KNeighborsClassifier
-from sklearn.preprocessing import StandardScaler, OneHotEncoder, LabelBinarizer
-from sklearn.impute import SimpleImputer
-from sklearn.compose import ColumnTransformer
-from sklearn.pipeline import Pipeline
+from mlfeatures import Selectors as s
+from palmerpenguins import load_penguins
+from plotnine import *
 from sklearn.metrics import (
     accuracy_score,
-    recall_score,
-    confusion_matrix,
-    roc_auc_score,
     make_scorer,
-    RocCurveDisplay,
+    recall_score,
+    roc_auc_score,
+    roc_curve,
 )
-from sklearn import set_config
-
-from palmerpenguins import load_penguins
-
-set_config(display="diagram")
+from sklearn.model_selection import (
+    GridSearchCV,
+    StratifiedKFold,
+    train_test_split,
+)
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.pipeline import Pipeline
 
 # This script demonstrates how we might assess a multiclass-classification
 # model.
 
 # Data and problem ----------------------------------------------------------
 
-penguins = load_penguins()
+penguins = pl.from_pandas(load_penguins())
 # This data set contains info on penguins from the Palmer Archipelago,
 # Antarctica. We will predict the species of penguins based on their bill length
 # and depth, using a KNN model.
 
-features = ["body_mass_g", "sex"]
-outcome = "species"
-
-X = penguins[features]
-y = penguins[outcome]
-
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y, train_size=0.8, random_state=20251201, stratify=y
+penguins_train, penguins_test = train_test_split(
+    penguins,
+    train_size=0.8,
+    random_state=20251201,
+    stratify=penguins["species"],
 )
 # Note: stratify ensures both train and test have similar class distributions
+
+X_train = penguins_train.drop(["species"])
+y_train = penguins_train["species"]
+X_test = penguins_test.drop(["species"])
+y_test = penguins_test["species"]
 
 
 # Tune ---------------------------------------------------------------------
@@ -57,41 +59,21 @@ knn_spec = KNeighborsClassifier()
 # We need to dummy code the factor predictors for KNN
 # We need to normalize the predictors for KNN
 
-cat_cols = ["sex"]
-num_cols = ["body_mass_g"]
-
-col_preprocessor = ColumnTransformer(
-    transformers=[
-        (
-            "num",
-            SimpleImputer(strategy="median"),
-            num_cols,
-        ),
-        (
-            "cat",
-            Pipeline(
-                [
-                    ("imputer", SimpleImputer(strategy="most_frequent")),
-                    (
-                        "encoder",
-                        OneHotEncoder(drop="first", sparse_output=False),
-                    ),
-                ]
-            ),
-            cat_cols,
-        ),
-    ]
-)
-
-preprocessor = Pipeline(
-    steps=[
-        ("imputer", col_preprocessor),
-        ("scaler", StandardScaler()),
-    ]
+recipe = (
+    Recipe(target="species", features=["body_mass_g", "sex"])
+    # Only use the selected features
+    .add(StepDrop(~s.has_role("feature") & ~s.has_role("target")))
+    .add(StepImputeMedian(s.numeric_features()))
+    .add(StepImputeMode(s.nominal_features()))
+    .add(StepDummy(s.nominal_features()))
+    .add(StepNormalize(s.numeric_features()))
 )
 
 knn_pipeline = Pipeline(
-    steps=[("preprocessor", preprocessor), ("classifier", knn_spec)]
+    steps=[
+        ("preprocessor", RecipeTransformer(recipe)),
+        ("classifier", knn_spec),
+    ]
 )
 
 # Unlike binary classification, we don't typically have a "positive" class, so
@@ -104,29 +86,15 @@ knn_pipeline = Pipeline(
 # be used without issue in multiclass problems.
 
 
-def sensitivity_macro(y_true, y_pred):
-    return recall_score(y_true, y_pred, average="macro")
-
-
-def specificity_macro(y_true, y_pred):
-    """
-    Calculate macro-averaged specificity for multiclass classification.
-    Specificity needs to be calculated per class, then averaged.
-    We'll compute it as the recall of the "negative" class for each one-vs-rest.
-    """
-    cm = confusion_matrix(y_true, y_pred)
-    # Specificity for each class
-    specificity_per_class = []
-    for i in range(len(cm)):
-        tn = np.sum(cm) - np.sum(cm[i, :]) - np.sum(cm[:, i]) + cm[i, i]
-        fp = np.sum(cm[:, i]) - cm[i, i]
-        specificity_per_class.append(tn / (tn + fp) if (tn + fp) > 0 else 0)
-    return np.mean(specificity_per_class)
-
+from utils import specificity_score
 
 scoring = {
-    "sensitivity_macro": make_scorer(sensitivity_macro),
-    "specificity_macro": make_scorer(specificity_macro),
+    "sensitivity_macro": make_scorer(
+        recall_score, average="macro", pos_label=None
+    ),
+    "specificity_macro": make_scorer(
+        specificity_score, average="macro", pos_label=None
+    ),
     "accuracy": make_scorer(accuracy_score),
 }
 
@@ -149,20 +117,21 @@ tune_results = GridSearchCV(
 tune_results.fit(X_train, y_train)
 
 # Visualize tuning results
-results_df = pd.DataFrame(tune_results.cv_results_)
-results_long = results_df.melt(
-    id_vars=["param_classifier__n_neighbors"],
-    value_vars=[
-        "mean_test_sensitivity_macro",
-        "mean_test_specificity_macro",
-        "mean_test_accuracy",
-    ],
-    var_name="metric",
-    value_name="value",
+results_long = (
+    pl.DataFrame(tune_results.cv_results_)
+    .unpivot(
+        on=[
+            "mean_test_sensitivity_macro",
+            "mean_test_specificity_macro",
+            "mean_test_accuracy",
+        ],
+        index="param_classifier__n_neighbors",
+        variable_name="metric",
+        value_name="value",
+    )
+    # Clean up metric names
+    .with_columns(pl.col("metric").str.replace("mean_test_", ""))
 )
-
-# Clean up metric names
-results_long["metric"] = results_long["metric"].str.replace("mean_test_", "")
 
 p_tune = (
     ggplot(
@@ -199,8 +168,10 @@ y_pred_class = knn_fit.predict(X_test)
 y_pred_proba = knn_fit.predict_proba(X_test)
 
 print("\nFirst rows of predictions:")
+print(" - Class:")
 print(y_pred_class[:5])
-print(y_pred_proba[:5,])
+print(" - Probs:")
+print(y_pred_proba[:5])
 
 # scikit-learn provides 3 averaging methods for dealing with multiclass
 # predictions:
@@ -214,7 +185,9 @@ print(y_pred_proba[:5,])
 
 ## Macro (standard averaging) (default)
 sensitivity_macro_test = recall_score(y_test, y_pred_class, average="macro")
-specificity_macro_test = specificity_macro(y_test, y_pred_class)
+specificity_macro_test = specificity_score(
+    y_test, y_pred_class, average="macro"
+)
 accuracy_test = accuracy_score(y_test, y_pred_class)
 
 print("\n" + "=" * 60)
@@ -226,24 +199,32 @@ print(f"Accuracy:    {accuracy_test:.3f}")
 
 ## Weighted Macro (weight by class frequency)
 sensitivity_weighted = recall_score(y_test, y_pred_class, average="weighted")
+specificity_weighted = specificity_score(
+    y_test, y_pred_class, average="weighted"
+)
 print(f"\nSensitivity (weighted): {sensitivity_weighted:.3f}")
+print(f"Specificity (weighted): {specificity_weighted:.3f}")
 
 ## Micro (sort of observation wise averaging)
 sensitivity_micro = recall_score(y_test, y_pred_class, average="micro")
-print(f"Sensitivity (micro):    {sensitivity_micro:.3f}")
+specificity_micro = specificity_score(y_test, y_pred_class, average="micro")
+print(f"\nSensitivity (micro):    {sensitivity_micro:.3f}")
+print(f"Specificity (micro):    {specificity_micro:.3f}")
 
 
 # Event-wise metrics (not averaged)
 sensitivity_classwise = recall_score(y_test, y_pred_class, average=None)
+specificity_classwise = specificity_score(y_test, y_pred_class, average=None)
 print("\n" + "=" * 60)
 print("Per-Class Metrics:")
 print("=" * 60)
 
 classes = knn_fit.classes_
 
-for cls in range(len(classes)):
-    print(f"  Sensitivity {classes[cls]}: {sensitivity_classwise[cls]:.3f}")
-
+for cls, sens, spec in zip(
+    classes, sensitivity_classwise, specificity_classwise
+):
+    print(f"  {cls}: \tSensitivity = {sens:.3f}, Specificity = {spec:.3f}")
 # We can see we have great sensitivity and specificity Gentoo, while having poor
 # sensitivity for Chinstrap / specificity for Adelie. This is because the model
 # is very good at predicting Gentoo, but not so good at predicting the other
@@ -251,18 +232,28 @@ for cls in range(len(classes)):
 
 # We can get a sense for this using a ROC curve:
 # For multiclass, we compute ROC for each class vs rest
-y_test_onehot = LabelBinarizer().fit_transform(y_test)
+roc_curves = []
+for i, cls in enumerate(classes):
+    fpr, tpr, _ = roc_curve(y_test == cls, y_pred_proba[:, i])
+    roc_curves.append(pl.DataFrame({"fpr": fpr, "tpr": tpr, "species": cls}))
+roc_df = pl.concat(roc_curves)
 
-fig, ax = plt.subplots(figsize=(6, 6))
-for class_id, name in enumerate(classes):
-    RocCurveDisplay.from_predictions(
-        y_test_onehot[:, class_id],
-        y_pred_proba[:, class_id],
-        name=name,
-        ax=ax,
-        plot_chance_level=(class_id == len(classes) - 1),
+p_roc = (
+    ggplot(roc_df, aes(x="fpr", y="tpr", color="species"))
+    + geom_line(size=1)
+    + geom_abline(intercept=0, slope=1, linetype="dashed", color="gray")
+    + labs(
+        x="False Positive Rate (1 - Specificity)",
+        y="True Positive Rate (Sensitivity)",
+        color="Class",
+        title="ROC Curves (one-vs-rest)",
     )
-plt.show()
+    + theme_minimal()
+    + coord_equal()
+    + xlim(0, 1)
+    + ylim(0, 1)
+)
+p_roc.draw(show=True)
 
 # We can get an "average" AUC:
 auc = roc_auc_score(y_test, y_pred_proba, multi_class="ovr")
