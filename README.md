@@ -49,11 +49,11 @@ Table 1
 |:---|:---|:---|
 | [01 intro with regression](01%20intro%20with%20regression//) | `ISLR`, `tidymodels`, `stats`, `patchwork`, `kknn` | `numpy`, `pandas`, `patsy`, `polars`, `statsmodels`, `ISLP`, `plotnine`, `scipy`, `mlfeatures`, `sklearn` |
 | [02 cross validation](02%20cross%20validation//) | `tidymodels`, `kknn`, `finetune`, `ISLR`, `mirai`, `glue`, `modeldata`, `patchwork`, `datasets`, `tune`, `performance` | `polars`, `ISLP`, `mlfeatures`, `plotnine`, `sklearn`, `numpy` |
-| [03 classification](03%20classification//) | `tidymodels`, `ISLR`, `stats`, `parameters`, `kknn`, `mirai`, `themis`, `patchwork`, `modeldata`, `probably`, `desirability2`, `forcats`, `dplyr`, `purrr` | `numpy`, `pandas`, `plotnine`, `sklearn`, `ISLP`, `numpy`, `pandas`, `matplotlib`, `sklearn`, `palmerpenguins`, `pandas`, `plotnine`, `sklearn`, `imblearn`, `ISLP`, `numpy`, `pandas`, `plotnine`, `sklearn`, `ISLP` |
+| [03 classification](03%20classification//) | `tidymodels`, `ISLR`, `stats`, `parameters`, `kknn`, `mirai`, `themis`, `patchwork`, `modeldata`, `probably`, `desirability2`, `forcats`, `dplyr`, `purrr` | `numpy`, `polars`, `ISLP`, `mlfeatures`, `plotnine`, `sklearn`, `palmerpenguins`, `imblearn` |
 | [04 the problem of over-dimensionality](04%20the%20problem%20of%20over-dimensionality//) | `tidymodels`, `leaps`, `ISLR`, `MASS`, `insight`, `glmnet`, `mirai`, `tidyr`, `vip`, `kknn`, `mixOmics`, `pak`, `parsnip`, `stats`, `tibble`, `ggplot2`, `hardhat` |  |
 | [05 svm](05%20svm//) | `tidymodels`, `kernlab`, `mirai`, `ISLR` |  |
 | [06 trees](06%20trees//) | `tidymodels`, `rpart`, `rpart.plot`, `mirai`, `ISLR`, `scales`, `vip`, `MASS`, `baguette`, `ranger`, `xgboost`, `forcats`, `randomForest`, `glue` |  |
-| [07 explanatory model analysis](07%20explanatory%20model%20analysis//) | `tidymodels`, `tailor`, `kknn`, `ranger`, `patchwork`, `DALEX`, `DALEXtra`, `marginaleffects`, `ISLR`, `datawizard`, `vip`, `randomForest` | `numpy`, `pandas`, `matplotlib`, `plotnine`, `sklearn`, `dalex`, `ISLP`, `palmerpenguins` |
+| [07 explanatory model analysis](07%20explanatory%20model%20analysis//) | `tidymodels`, `tailor`, `kknn`, `ranger`, `patchwork`, `DALEX`, `DALEXtra`, `marginaleffects`, `ISLR`, `datawizard`, `vip`, `randomForest` | `dalex`, `matplotlib`, `numpy`, `pandas`, `ISLP`, `palmerpenguins`, `plotnine`, `sklearn` |
 | [08 clustering](08%20clustering//) | `tidymodels`, `tidyclust`, `MSBMisc`, `tibble`, `Rtsne`, `ggrepel`, `philentropy`, `randomForest`, `cluster`, `fpc`, `pak`, `clusterpval` | `matplotlib`, `numpy`, `pandas`, `seaborn`, `palmerpenguins`, `plotnine`, `scipy`, `sklearn` |
 
 </div>
