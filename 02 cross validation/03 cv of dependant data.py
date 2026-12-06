@@ -1,47 +1,42 @@
-import pandas as pd
 import numpy as np
-
+import polars as pl
+from mlfeatures import Recipe, RecipeTransformer, StepDrop, StepDummy, StepOther
+from mlfeatures import Selectors as s
+from mlfeatures.data import hotels
 from plotnine import *
-
 from sklearn.base import clone
-from sklearn.model_selection import (
-    train_test_split,
-    GroupShuffleSplit,
-    KFold,
-    GroupKFold,
-    cross_validate,
-)
-from sklearn.preprocessing import OneHotEncoder
-from sklearn.compose import ColumnTransformer
-from sklearn.pipeline import Pipeline
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import (
+    make_scorer,
     r2_score,
     root_mean_squared_error,
-    make_scorer,
 )
-
-# We will use the hotel_rates dataset from {tidytuesday}:
-# https://github.com/rfordatascience/tidytuesday/tree/main/data/2020/2020-02-11
-hotel_rates = pd.read_csv(
-    "https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2020/2020-02-11/hotels.csv"
+from sklearn.model_selection import (
+    GroupKFold,
+    GroupShuffleSplit,
+    KFold,
+    cross_validate,
+    train_test_split,
 )
-hotel_rates.info()
+from sklearn.pipeline import Pipeline
 
-# This data has *REPEATED MEASURES* from 117 countries
-hotel_rates[["country", "assigned_room_type"]] = hotel_rates[
-    ["country", "assigned_room_type"]
-].astype("category")
-print(len(hotel_rates["country"].cat.categories))
+# We will use the hotel_rates dataset:
+hotel_rates = hotels.with_columns(
+    pl.col(["country", "assigned_room_type"]).cast(pl.Categorical)
+)
+print(hotel_rates.schema)
+
+# This data has *REPEATED MEASURES* from many countries
+print(hotel_rates["country"].n_unique())
 
 # This means we need to take care when splitting the data - both for the initial
 # split and any CV/bootstrap.
 
-# For this demo, we'll use data from the first 15
-hotel_rates = hotel_rates.loc[hotel_rates["hotel"] == "Resort Hotel", :]
-hotel_rates = hotel_rates.loc[
-    hotel_rates["country"].isin(hotel_rates["country"].cat.categories[0:15]), :
-]
+# For this demo, we'll use data from the first 15 countries:
+first_countries = hotel_rates["country"].unique().sort()[:15]
+hotel_rates = hotel_rates.filter(
+    pl.col("country").is_in(first_countries.implode())
+)
 
 
 # Initial split --------------------------------------------------------------
@@ -53,8 +48,10 @@ ht_train_standard, ht_test_standard = train_test_split(
 )
 
 # Check if test countries appear in training set
-has_overlap = any(
-    ht_test_standard["country"].isin(ht_train_standard["country"])
+has_overlap = (
+    ht_test_standard["country"]
+    .is_in(ht_train_standard["country"].implode())
+    .any()
 )
 print(f"Countries overlap between train and test: {has_overlap}")
 # This is a problem! We have data leakage.
@@ -74,11 +71,13 @@ train_idx, test_idx = next(
 )
 
 # Create train and test sets
-ht_train = hotel_rates.iloc[train_idx].copy()
-ht_test = hotel_rates.iloc[test_idx].copy()
+ht_train = hotel_rates[train_idx]
+ht_test = hotel_rates[test_idx]
 
 # Verify no country overlap
-has_overlap_grouped = any(ht_test["country"].isin(ht_train["country"]))
+has_overlap_grouped = (
+    ht_test["country"].is_in(ht_train["country"].implode()).any()
+)
 print(f"Countries overlap with grouped split: {has_overlap_grouped}")
 # Perfect! No countries in the test set appear in the training set.
 
@@ -93,38 +92,28 @@ print(f"Countries overlap with grouped split: {has_overlap_grouped}")
 # We will be using a linear regression here, looking at R2 and RMSE, but the
 # same principles apply to other models and metrics.
 
-outcome = "adr"  # Average Daily Rate
-predictors = [
-    "adults",
-    "children",
-    "babies",
-    "total_of_special_requests",
-    "assigned_room_type",
-]
 
-preprocessor = ColumnTransformer(
-    transformers=[
-        (
-            "dummy",
-            OneHotEncoder(drop="first", handle_unknown="infrequent_if_exist"),
-            ["assigned_room_type"],
-        ),
-        (
-            "pass",
-            "passthrough",
-            [
-                "adults",
-                "children",
-                "babies",
-                "total_of_special_requests",
-            ],
-        ),
-    ]
+# Pool rare room types (and any room type unseen in training) into "other",
+# then dummy code. Without this, a room type that is missing from the training
+# folds would give NaNs when predicting on the held-out fold.
+recipe = (
+    Recipe(
+        target="average_daily_rate",
+        features=[
+            "adults",
+            "children",
+            "total_of_special_requests",
+            "assigned_room_type",
+        ],
+    )
+    .add(StepDrop(~s.has_role("feature") & ~s.has_role("target")))
+    .add(StepOther(s.col("assigned_room_type")))
+    .add(StepDummy(s.col("children", "assigned_room_type")))
 )
 
 linreg_pipe = Pipeline(
     steps=[
-        ("preproc", preprocessor),
+        ("preproc", RecipeTransformer(recipe)),
         ("regressor", LinearRegression()),
     ]
 )
@@ -142,8 +131,8 @@ folds_standard = KFold(n_splits=5, shuffle=True, random_state=111)
 # Run cross-validation
 linreg_cv_standard = cross_validate(
     estimator=linreg_pipe,
-    X=ht_train[predictors],
-    y=ht_train[outcome],
+    X=ht_train.drop(["average_daily_rate"]),
+    y=ht_train["average_daily_rate"],
     cv=folds_standard,
     scoring=scorers_reg,
     return_train_score=False,
@@ -160,8 +149,8 @@ folds_grouped = GroupKFold(n_splits=5)
 # Run cross-validation with grouped folds
 linreg_cv_grouped = cross_validate(
     estimator=linreg_pipe,
-    X=ht_train[predictors],
-    y=ht_train[outcome],
+    X=ht_train.drop(["average_daily_rate"]),
+    y=ht_train["average_daily_rate"],
     cv=folds_grouped,
     groups=ht_train["country"],  # Specify the grouping variable
     scoring=scorers_reg,
@@ -174,24 +163,23 @@ linreg_cv_grouped = cross_validate(
 
 ## Compare standard vs grouped CV -------------------------------
 
-
-def std_err(x):
-    """Calculate standard error of the mean"""
-    return x.std() / np.sqrt(len(x))
-
-
 # Combine results from both CV approaches
-cv_standard_df = pd.DataFrame(linreg_cv_standard).assign(
-    Approach="Grouping Ignored"
+cv_standard_df = pl.DataFrame(linreg_cv_standard).with_columns(
+    Approach=pl.lit("Grouping Ignored")
 )
-cv_grouped_df = pd.DataFrame(linreg_cv_grouped).assign(
-    Approach="Grouping Respected"
+cv_grouped_df = pl.DataFrame(linreg_cv_grouped).with_columns(
+    Approach=pl.lit("Grouping Respected")
 )
 
 cv_results = (
-    pd.concat([cv_standard_df, cv_grouped_df])
-    .groupby(["Approach"])[["test_rsq", "test_rmse"]]
-    .agg([np.mean, std_err])
+    pl.concat([cv_standard_df, cv_grouped_df])
+    .group_by("Approach", maintain_order=True)
+    .agg(
+        pl.col("test_rsq", "test_rmse").mean().name.suffix("_mean"),
+        (pl.col("test_rsq", "test_rmse").std() / pl.len().sqrt()).name.suffix(
+            "_std_err"
+        ),
+    )
 )
 
 print("\nComparison of CV approaches:")
@@ -204,45 +192,52 @@ print(cv_results)
 
 # Train models using both splitting approaches
 linreg_standard = clone(linreg_pipe).fit(
-    ht_train_standard[predictors], ht_train_standard[outcome]
+    ht_train_standard.drop(["average_daily_rate"]),
+    ht_train_standard["average_daily_rate"],
 )
-linreg_grouped = clone(linreg_pipe).fit(ht_train[predictors], ht_train[outcome])
+linreg_grouped = clone(linreg_pipe).fit(
+    ht_train.drop(["average_daily_rate"]), ht_train["average_daily_rate"]
+)
 
-# Get predictions on test set
-y_pred_standard = linreg_standard.predict(ht_test[predictors])
-y_pred_grouped = linreg_grouped.predict(ht_test[predictors])
+# Get predictions on the matching test set of each split:
+# - the standard split's model is tested on its own (leaky) test set
+# - the grouped split's model is tested on its own (countries never seen) test set
+y_test_standard = ht_test_standard["average_daily_rate"]
+y_pred_standard = linreg_standard.predict(
+    ht_test_standard.drop(["average_daily_rate"])
+)
+y_pred_grouped = linreg_grouped.predict(ht_test.drop(["average_daily_rate"]))
 
 # Calculate performance metrics
 print("\nTest set performance (Grouping Ignored):")
-print(f"  Rsq: {r2_score(ht_test[outcome], y_pred_standard):.4f}")
+print(f"  Rsq: {r2_score(y_test_standard, y_pred_standard):.4f}")
 print(
-    f"  RMSE: {root_mean_squared_error(ht_test[outcome], y_pred_standard):.4f}"
+    f"  RMSE: {root_mean_squared_error(y_test_standard, y_pred_standard):.4f}"
 )
 
 print("\nTest set performance (Grouping Respected):")
-print(f"  Rsq: {r2_score(ht_test[outcome], y_pred_grouped):.4f}")
+print(f"  Rsq: {r2_score(ht_test['average_daily_rate'], y_pred_grouped):.4f}")
 print(
-    f"  RMSE: {root_mean_squared_error(ht_test[outcome], y_pred_grouped):.4f}"
+    f"  RMSE: {root_mean_squared_error(ht_test['average_daily_rate'], y_pred_grouped):.4f}"
 )
 # Again: ignoring grouping overestimates true OOS performance!
 
 # Create dataframe for plotting predictions
-n_pred = len(y_pred_standard)
-pred_df = pd.DataFrame(
+pred_df = pl.DataFrame(
     {
         "predicted": np.concatenate([y_pred_standard, y_pred_grouped]),
         "actual": np.concatenate(
-            [ht_test[outcome].values, ht_test[outcome].values]
+            [
+                y_test_standard.to_numpy(),
+                ht_test["average_daily_rate"].to_numpy(),
+            ]
         ),
         "approach": (
-            ["Grouping Ignored"] * n_pred + ["Grouping Respected"] * n_pred
+            ["Grouping Ignored"] * len(y_pred_standard)
+            + ["Grouping Respected"] * len(y_pred_grouped)
         ),
     }
 )
-
-# Get min and max for identity line
-min_val = ht_test[outcome].min()
-max_val = ht_test[outcome].max()
 
 p_predictions = (
     ggplot(pred_df, aes(x="actual", y="predicted", color="approach"))
