@@ -2,6 +2,7 @@ import dalex as dx
 import numpy as np
 import polars as pl
 from ISLP import load_data
+from marginaleffects import datagrid, plot_predictions
 from mlfeatures import (
     Recipe,
     RecipeTransformer,
@@ -200,9 +201,70 @@ knn_xplnr.model_profile(variables="Years", groups="Division").plot()
 # Note that we don't have standard errors or confidence intervals.
 # Just pure predictions - so these must be taken with a grain of salt.
 
-# The R script also uses {marginaleffects} for counterfactual predictions
-# (plot_predictions()) - the dalex profiles above serve the same purpose here.
-# TODO: use marginaleffects for counterfactuals
+# If you're not interested in individual profiles, the {marginaleffects}
+# package can also be used. It works on models fitted outside of it, but needs
+# a little help to do so (see make_me_model() in utils.py):
+from utils import make_me_model
+
+knn_me = make_me_model(knn_model, data=X_train)
+
+(
+    plot_predictions(
+        knn_me,
+        by="Years",
+        # Define a counterfactual datagrid:
+        newdata=datagrid(
+            newdata=pl.from_pandas(X_train),
+            grid_type="counterfactual",
+            Years=X_train["Years"].unique(),
+        ),
+    )
+)
+
+(
+    plot_predictions(
+        knn_me,
+        by="Division",
+        newdata=datagrid(
+            newdata=pl.from_pandas(X_train),
+            grid_type="counterfactual",
+            Division=X_train["Division"].cat.categories,
+        ),
+    )
+)
+# Note that we don't have standard errors or confidence intervals.
+# Just pure predictions - so these must be taken with a grain of salt.
+
+(
+    plot_predictions(
+        knn_me,
+        by=["Years", "Division"],
+        newdata=datagrid(
+            newdata=pl.from_pandas(X_train),
+            grid_type="counterfactual",
+            Years=X_train["Years"].unique(),
+            Division=X_train["Division"].cat.categories,
+        ),
+    )
+)
+
+# Mean +- 1 SD of Years:
+years_mean_sd = [
+    round(X_train["Years"].mean() + k * X_train["Years"].std())
+    for k in (-1, 0, 1)
+]
+(
+    plot_predictions(
+        knn_me,
+        by=["Walks", "Years"],
+        newdata=datagrid(
+            newdata=pl.from_pandas(X_train),
+            grid_type="counterfactual",
+            Walks=X_train["Walks"].unique(),
+            Years=[float(y) for y in years_mean_sd],
+        ),
+    )
+)
 
 # Classification ------------------------------------------------------------
 # Let's apply all these methods to a (multi-class, probabilistic) classification
@@ -253,10 +315,9 @@ rf_pipe.fit(X_train, y_train)
 # class separately (R gives us all classes at once).
 # https://github.com/ModelOriented/DALEX/issues/338
 
+# Takes the same arguments as dx.Explainer(), plus the class to explain.
 from utils import make_class_explainer
 
-# make_class_explainer() (see utils.py) takes the same arguments as
-# dx.Explainer(), plus the class to explain.
 rf_xplnr = make_class_explainer(
     rf_pipe,
     "Chinstrap",
@@ -327,4 +388,26 @@ rf_xplnr.model_profile(
         aes("bill_length_mm", "body_mass_g", color="species"),
     )
     + geom_point()
+)
+
+
+# marginaleffects gives us the probabilities for ALL the classes at once
+# (group = class):
+rf_me = make_me_model(rf_pipe, data=X_train)
+
+(
+    plot_predictions(
+        rf_me,
+        by=["body_mass_g", "group", "bill_length_mm"],
+        newdata=datagrid(
+            newdata=pl.from_pandas(X_train),
+            grid_type="counterfactual",
+            body_mass_g=X_train["body_mass_g"].unique(),
+            # five-number summary:
+            bill_length_mm=np.nanpercentile(
+                X_train["bill_length_mm"], [0, 25, 50, 75, 100]
+            ),
+        ),
+    )
+    + coord_cartesian(ylim=(0, 1))
 )
