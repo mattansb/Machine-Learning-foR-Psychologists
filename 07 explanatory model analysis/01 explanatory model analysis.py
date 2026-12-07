@@ -1,89 +1,73 @@
 import dalex as dx
-import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
+import polars as pl
 from ISLP import load_data
+from mlfeatures import (
+    Recipe,
+    RecipeTransformer,
+    StepDrop,
+    StepDummy,
+    StepImputeMean,
+    StepImputeMode,
+    StepInteract,
+    StepNormalize,
+)
+from mlfeatures import Selectors as s
 from palmerpenguins import load_penguins
 from plotnine import *
-from sklearn.compose import (
-    ColumnTransformer,
-    TransformedTargetRegressor,
-    make_column_selector,
-)
+from sklearn.compose import TransformedTargetRegressor
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.impute import SimpleImputer
-from sklearn.inspection import PartialDependenceDisplay
 from sklearn.model_selection import train_test_split
 from sklearn.neighbors import KNeighborsRegressor
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import (
-    FunctionTransformer,
-    OneHotEncoder,
-    StandardScaler,
-)
 
 # Regression ------------------------------------------------------------------
 
 ## Fit a model ---------------------------------------------
 # Let's fit a regression model!
 
-Hitters = load_data("Hitters")
-# Dropping NAs in Salary
-Hitters = Hitters.dropna(subset=["Salary"])
-print(Hitters.info())
+Hitters = (
+    pl.from_pandas(load_data("Hitters"))
+    # Salary has missing values (can't train or evaluate without an outcome):
+    .drop_nulls("Salary")
+    # dalex perturbs values when profiling, and the recipe is strict about
+    # dtypes - so we make all integer columns floats from the start:
+    .with_columns(pl.col(pl.Int64).cast(pl.Float64))
+)
+print(Hitters.schema)
 
 # split the data
-outcome = "Salary"
-features = Hitters.columns.difference([outcome])
-
-X_train, X_test, y_train, y_test = train_test_split(
-    Hitters[features], Hitters[outcome], train_size=0.7, random_state=1111
+Hitters_train, Hitters_test = train_test_split(
+    Hitters, train_size=0.7, random_state=20251201
 )
 
+# We're converting X,y to pandas for dalex compatibility
+X_train = Hitters_train.drop("Salary").to_pandas()
+y_train = Hitters_train["Salary"].to_pandas()
+X_test = Hitters_test.drop("Salary").to_pandas()
+y_test = Hitters_test["Salary"].to_pandas()
 
-# We need to defining a custom transformer to make interaction columns...
-def f_interact(x):
-    """
-    This function takes a data frame, then adds a column
-    that is the product of Walks and PutOuts
-    """
-    x_out = x.copy()
-    x_out["int"] = x_out["remainder__PutOuts"] * x_out["remainder__Walks"]
-    return x_out
-
-
-ct_dummy = ColumnTransformer(
-    transformers=[
-        (
-            "cat",
-            OneHotEncoder(sparse_output=False),
-            ["Division", "NewLeague", "League"],
-        )
-    ],
-    remainder="passthrough",
+# fit a KNN with K=5
+recipe = (
+    Recipe(target="Salary", features=X_train.columns)
+    .add(StepDummy(s.nominal_features()))
+    .add(StepInteract(s.col("PutOuts", "Walks")))
+    .add(StepNormalize(s.numeric_features()))
 )
 
-# Defining the preprocessing steps
-preprocessor = Pipeline(
-    [
-        # 1. Encode categoricals (and pass through numerics)
-        ("encoder", ct_dummy),
-        # 2. Add interaction
-        ("interact", FunctionTransformer(f_interact)),
-        # 3. Normalize all numerics
-        ("scaler", StandardScaler()),
-    ]
+knn_spec = KNeighborsRegressor(n_neighbors=5)
+
+knn_pipe = Pipeline(
+    [("preprocessor", RecipeTransformer(recipe)), ("model", knn_spec)]
 )
 
-# We will be using 5 nearest neighbors:
-knn = KNeighborsRegressor(n_neighbors=5)
-
-knn_pipe = Pipeline([("preprocessor", preprocessor), ("model", knn)])
+# We model log(Salary), and transform predictions back with exp():
 knn_model = TransformedTargetRegressor(
     regressor=knn_pipe,
     func=np.log,
     inverse_func=np.exp,
 )
+
 knn_model.fit(X_train, y_train)
 
 
@@ -94,19 +78,27 @@ knn_model.fit(X_train, y_train)
 # https://www.tmwr.org/explain
 # https://ema.drwhy.ai/
 
-# We first need to setup an explainer:
-knn_xplnr = dx.Explainer(knn_model, label="KNN (K=5)", data=X_train, y=y_train)
+# We first need to setup an explainer.
+knn_xplnr = dx.Explainer(
+    knn_model,
+    label="KNN (K=5)",
+    # Pass the data that will be used to explain
+    # WITHOUT the outcome variable...
+    data=X_train,
+    # ... which is passed separately
+    y=y_train,
+)
 
 
 ### Explain a single prediction ------------------------------
-# Models make predictions. For example, we can see that our model predicts for
-# the obs. 44 a salary of 1017 (*1000 = 1,112,000$)
-print(knn_model.predict(X_test.iloc[[44], :]))
+# Models make predictions. For example, we can see what our model predicts for
+# obs. 44 in the test set (salary is in 1000s of dollars).
+print(knn_model.predict(X_test.iloc[[44]]))
 
 
 # But why?
 # What is it about this row that leads our model to make such a prediction?
-y_train.mean()
+print(y_train.mean())
 
 
 # We will be using SHAP (SHapley Additive exPlanations) to try and answer this
@@ -118,8 +110,7 @@ y_train.mean()
 # In essence, SHAP tries to attribute a predictions deviation from the mean
 # prediction to the various predictors.
 
-shap_44 = knn_xplnr.predict_parts(X_test.iloc[[44], :], type="shap")
-
+shap_44 = knn_xplnr.predict_parts(X_test.iloc[[44]], type="shap")
 shap_44.plot()
 # - The contributions sum to the predicted values over the baseline (mean).
 # - The box plots represent the distributions of contributions.
@@ -130,22 +121,21 @@ shap_44.plot(max_vars=100)  # get more features
 
 # Note that predictions can be attributed differently between predictors
 # across different predictions. Let's compare obs. 44 to obs. 34:
-shap_34 = knn_xplnr.predict_parts(X_test.iloc[[34], :], type="shap")
-
+print(knn_model.predict(X_test.iloc[[34]]))
+shap_34 = knn_xplnr.predict_parts(X_test.iloc[[34]], type="shap")
 shap_44.plot(objects=shap_34, max_vars=100)
 
 
 # Note that SHAP analysis DOES NOT give us any counterfactual information - we
 # don't know that if 44 was in a different Division his salary would have been
 # higher - just that the model chose to give him a lower prediction because he's
-# in division E.
+# in division W.
 # In other words - we are explaining the model's predictions, but we are not
 # explaining the salary! There is no causal information here, we are NOT in
 # "explaining mode", we are still in "prediction mode"!
 
 # Alternatives:
 # - Local Interpretable Model-agnostic Explanations (LIME):
-#   https://lime.data-imaginist.com
 #   https://ema.drwhy.ai/LIME.html
 #   These are useful for models with many (hundreds-thousands+) predictors
 # - And more https://ema.drwhy.ai/InstanceLevelExploration.html
@@ -175,7 +165,7 @@ vi_perm = knn_xplnr.model_parts(
 vi_perm.plot()
 # - The vertical line is the baseline RMSE
 # - The horizontal bars are the increase in RMSE
-
+# - Box plots are distribution of loss across permutations
 vi_perm.plot(max_vars=100)
 
 
@@ -210,9 +200,9 @@ knn_xplnr.model_profile(variables="Years", groups="Division").plot()
 # Note that we don't have standard errors or confidence intervals.
 # Just pure predictions - so these must be taken with a grain of salt.
 
-# For more complex PDP plots using sklearn directly, see also:
-help(PartialDependenceDisplay)
-
+# The R script also uses {marginaleffects} for counterfactual predictions
+# (plot_predictions()) - the dalex profiles above serve the same purpose here.
+# TODO: use marginaleffects for counterfactuals
 
 # Classification ------------------------------------------------------------
 # Let's apply all these methods to a (multi-class, probabilistic) classification
@@ -221,113 +211,128 @@ help(PartialDependenceDisplay)
 ## Fit a model -------------------------------------
 # Let's fit a classification model!
 
-penguins = load_penguins()
-penguins.species = penguins.species.astype("category")
-
-outcome = "species"
-features = penguins.columns.difference([outcome, "island"])
-
-X_train, X_test, y_train, y_test = train_test_split(
-    penguins[features], penguins[outcome], train_size=0.7, random_state=20260125
+penguins = (
+    pl.from_pandas(load_penguins())
+    # see note on dalex + dtypes above
+    .with_columns(pl.col(pl.Int64).cast(pl.Float64))
 )
 
-
-# Preprocessing
-s_numeric_features = make_column_selector(dtype_include=np.number)
-s_categorical_features = make_column_selector(
-    dtype_include=[pd.Categorical, object]
+# split the data
+penguins_train, penguins_test = train_test_split(
+    penguins, train_size=0.7, random_state=20251201
 )
 
-# Imputers
-preprocessor = ColumnTransformer(
-    transformers=[
-        ("num", SimpleImputer(strategy="mean"), s_numeric_features),
-        (
-            "cat",
-            Pipeline(
-                steps=[
-                    ("impute", SimpleImputer(strategy="most_frequent")),
-                    (
-                        "encode",
-                        OneHotEncoder(sparse_output=False),
-                    ),
-                ]
-            ),
-            s_categorical_features,
-        ),
-    ]
-)
+X_train = penguins_train.drop("species").to_pandas()
+y_train = penguins_train["species"].to_pandas()
+X_test = penguins_test.drop("species").to_pandas()
+y_test = penguins_test["species"].to_pandas()
 
 # We'll fit a random forest model:
-rf_spec = RandomForestClassifier(
-    max_features="sqrt", n_estimators=500, min_samples_leaf=5
+recipe = (
+    Recipe(target="species", features=X_train.columns)
+    .add(StepDrop(s.col("island")))
+    .add(StepImputeMean(s.numeric_features()))
+    .add(StepImputeMode(s.nominal_features()))
+    # Unlike R's randomForest, sklearn needs numeric inputs
+    .add(StepDummy(s.nominal_features()))
 )
 
-rf_pipe = Pipeline([("preprocessor", preprocessor), ("model", rf_spec)])
+rf_spec = RandomForestClassifier(
+    max_features="sqrt", n_estimators=500, min_samples_leaf=5, random_state=4419
+)
+
+rf_pipe = Pipeline(
+    [("preprocessor", RecipeTransformer(recipe)), ("model", rf_spec)]
+)
 rf_pipe.fit(X_train, y_train)
 
 
 ## Explain the model -----------------------------------------------
 
 # dalex does not support multiclass classification, so we need to look at each
-# class separately. https://github.com/ModelOriented/DALEX/issues/338
+# class separately (R gives us all classes at once).
+# https://github.com/ModelOriented/DALEX/issues/338
 
 
-# define function that extracts probability of a Adelie class
-def predict_Adelie_proba(pipeline: Pipeline, X: pd.DataFrame):
-    proba = pipeline.predict_proba(X)
-    class_index = list(pipeline.classes_).index("Adelie")
-    return proba[:, class_index]
+# TODO: make more general - pass arguments
+def make_class_explainer(pipeline, class_name):
+    """Explainer for the predicted probability of a single class."""
+    class_index = list(pipeline.classes_).index(class_name)
+
+    def predict_class_proba(model, X):
+        return model.predict_proba(X)[:, class_index]
+
+    return dx.Explainer(
+        pipeline,
+        label=f"Random Forest ({class_name})",
+        predict_function=predict_class_proba,
+        data=X_train,
+        y=(y_train == class_name).to_numpy(),  # boolean outcome
+    )
 
 
-rf_Adelie_xplnr = dx.Explainer(
-    rf_pipe,
-    label="Random Forest (Adelie)",
-    predict_function=predict_Adelie_proba,  # custom predict function
-    data=X_train,
-    y=y_train == "Adelie",  # boolean outcome for Adelie
-)
+rf_xplnr = make_class_explainer(rf_pipe, "Chinstrap")
 
 
 ### Explain a single prediction ------------------------------
-# Why does the model think that obs 61 has a high chance of being a Adelie?
-print(rf_pipe.predict_proba(X_test.iloc[[61]]))
-print(rf_pipe.predict(X_test.iloc[[61]]))
+# Why does the model think that obs 34 has a high chance of being a Chinstrap?
+print(rf_pipe.classes_)
+print(rf_pipe.predict_proba(X_test.iloc[[34]]))
+print(y_train.value_counts(normalize=True))
 
-
-# We can look at his SHAP values:
-shap_61 = rf_Adelie_xplnr.predict_parts(X_test.iloc[[61]], type="shap")
-shap_61.plot()
+# We can look at its SHAP values:
+shap_34 = rf_xplnr.predict_parts(X_test.iloc[[34]], type="shap")
+shap_34.plot()
+# Here we only get the SHAP values for the one class we explain.
 
 
 ### Variable importance ----------------------
 
 # Since we're using a random forest model, we can get model-based variable
 # importance:
-importances = rf_pipe.named_steps["model"].feature_importances_
-feature_names = rf_pipe.named_steps["preprocessor"].get_feature_names_out()
-sorted_idx = importances.argsort()
+rf_importance = pl.DataFrame(
+    {
+        "feature": rf_pipe.named_steps["preprocessor"].get_feature_names_out(),
+        "importance": rf_pipe.named_steps["model"].feature_importances_,
+    }
+).sort("importance")
 
-plt.figure()
-plt.barh(feature_names[sorted_idx], importances[sorted_idx])
-plt.xlabel("Importance")
+(
+    ggplot(
+        # plotnine (still) needs pandas
+        rf_importance,
+        aes("feature", "importance"),
+    )
+    + scale_x_discrete(limits=rf_importance["feature"])
+    + geom_col()
+    + coord_flip()
+)
 
 
 # But we can still use the permutation method:
-vi_perm = rf_Adelie_xplnr.model_parts(B=10, variable_groups=None)
+vi_perm = rf_xplnr.model_parts(B=10, variables=None)
 vi_perm.plot(max_vars=100)
-# This matches the plot above very well!
-# What's going on with year / island?
+# This should match the plot above fairly well.
+# What's going on with year?
+
 
 ### Understand a variables contribution ---------
 
-rf_Adelie_xplnr.model_profile(
-    variables=["bill_length_mm", "body_mass_g"]
+rf_xplnr.model_profile(
+    # dalex's default grid breaks on body_mass_g with pandas 3, so we define the
+    # grids ourselves.
+    variable_splits={
+        col: np.linspace(X_train[col].min(), X_train[col].max(), 50).tolist()
+        for col in ["bill_length_mm", "body_mass_g"]
+    }
 ).plot()
-# As far as bill length goes, it seems like smaller bills predict Adelie...
+# As far as bill length goes, it seems like larger bills predict Chinstrap...
 
 # Let's see if this makes sense...
 (
-    ggplot(X_train, aes("bill_length_mm", "body_mass_g", color=y_train))
+    ggplot(
+        penguins_train.to_pandas(),
+        aes("bill_length_mm", "body_mass_g", color="species"),
+    )
     + geom_point()
 )
