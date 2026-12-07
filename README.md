@@ -7,7 +7,7 @@
 [![](https://img.shields.io/badge/Language-R-blue.png)](http://cran.r-project.org/)
 [![](https://img.shields.io/badge/Language-Python-blue.png)](http://python.org/)
 
-<sub>*Last updated 2026-12-06.*</sub>
+<sub>*Last updated 2026-12-07.*</sub>
 
 This Github repo contains all lesson files for *Machine Learning in R
 and Python*. The goal is to impart students with the basic tools to
@@ -53,7 +53,7 @@ Table 1
 | [04 the problem of over-dimensionality](04%20the%20problem%20of%20over-dimensionality//) | `tidymodels`, `leaps`, `ISLR`, `MASS`, `insight`, `glmnet`, `mirai`, `tidyr`, `vip`, `kknn`, `mixOmics`, `pak`, `parsnip`, `stats`, `tibble`, `ggplot2`, `hardhat` |  |
 | [05 svm](05%20svm//) | `tidymodels`, `kernlab`, `mirai`, `ISLR` |  |
 | [06 trees](06%20trees//) | `tidymodels`, `rpart`, `rpart.plot`, `mirai`, `ISLR`, `scales`, `vip`, `MASS`, `baguette`, `ranger`, `xgboost`, `forcats`, `randomForest`, `glue` |  |
-| [07 explanatory model analysis](07%20explanatory%20model%20analysis//) | `tidymodels`, `tailor`, `kknn`, `ranger`, `patchwork`, `DALEX`, `DALEXtra`, `marginaleffects`, `ISLR`, `datawizard`, `vip`, `randomForest` | `dalex`, `matplotlib`, `numpy`, `pandas`, `ISLP`, `palmerpenguins`, `plotnine`, `sklearn` |
+| [07 explanatory model analysis](07%20explanatory%20model%20analysis//) | `tidymodels`, `tailor`, `kknn`, `ranger`, `patchwork`, `DALEX`, `DALEXtra`, `marginaleffects`, `ISLR`, `datawizard`, `vip`, `randomForest` | `dalex`, `numpy`, `polars`, `ISLP`, `marginaleffects`, `mlfeatures`, `palmerpenguins`, `plotnine`, `sklearn` |
 | [08 clustering](08%20clustering//) | `tidymodels`, `tidyclust`, `MSBMisc`, `tibble`, `Rtsne`, `ggrepel`, `philentropy`, `randomForest`, `cluster`, `fpc`, `pak`, `clusterpval` | `matplotlib`, `numpy`, `pandas`, `seaborn`, `palmerpenguins`, `plotnine`, `scipy`, `sklearn` |
 
 </div>
@@ -116,6 +116,7 @@ You can install all the Python modules with the help of the
     dalex>=1.8.0
     imbalanced-learn>=0.13.0
     ISLP>=0.4.0
+    marginaleffects>=0.3.0
     matplotlib>=3.10.3
     mlfeatures>=0.1.2
     numpy>=2.3.1

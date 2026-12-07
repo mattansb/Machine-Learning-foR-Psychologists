@@ -1,6 +1,7 @@
 dalex>=1.8.0
 imbalanced-learn>=0.13.0
 ISLP>=0.4.0
+marginaleffects>=0.3.0
 matplotlib>=3.10.3
 mlfeatures>=0.1.2
 numpy>=2.3.1
