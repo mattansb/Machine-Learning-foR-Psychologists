@@ -253,25 +253,17 @@ rf_pipe.fit(X_train, y_train)
 # class separately (R gives us all classes at once).
 # https://github.com/ModelOriented/DALEX/issues/338
 
+from utils import make_class_explainer
 
-# TODO: make more general - pass arguments
-def make_class_explainer(pipeline, class_name):
-    """Explainer for the predicted probability of a single class."""
-    class_index = list(pipeline.classes_).index(class_name)
-
-    def predict_class_proba(model, X):
-        return model.predict_proba(X)[:, class_index]
-
-    return dx.Explainer(
-        pipeline,
-        label=f"Random Forest ({class_name})",
-        predict_function=predict_class_proba,
-        data=X_train,
-        y=(y_train == class_name).to_numpy(),  # boolean outcome
-    )
-
-
-rf_xplnr = make_class_explainer(rf_pipe, "Chinstrap")
+# make_class_explainer() (see utils.py) takes the same arguments as
+# dx.Explainer(), plus the class to explain.
+rf_xplnr = make_class_explainer(
+    rf_pipe,
+    "Chinstrap",
+    label="Random Forest (Chinstrap)",
+    data=X_train,
+    y=y_train,  # the full multiclass outcome - converted to Chinstrap / not
+)
 
 
 ### Explain a single prediction ------------------------------
