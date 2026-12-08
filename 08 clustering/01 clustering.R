@@ -4,13 +4,12 @@ library(tidyclust)
 # Learn more at:
 # https://tidyclust.tidymodels.org/index.html
 
-library(MSBMisc) # for jaccard index and prediction strength metrics
-# TODO: move to utils.R
+source("utils.R") # for jaccard index and prediction strength metrics
 
 # The Data ---------------------------------------
 
 data(USArrests)
-?USArrests # Violent Crime Rates by US State
+?USArrests # Violent Crime Rates by US State in 1973
 USArrests <- USArrests |> tibble::rownames_to_column("state.name")
 head(USArrests)
 
@@ -158,7 +157,7 @@ p_tSNE + aes(color = USArrests$km_cluster)
 # 1. A dissimilarity metric
 # 2. A linkage method
 
-# There are several dissimilarity metrics to choose from....
+# There are several dissimilarity metrics to choose from...
 philentropy::getDistMethods()
 ?philentropy::distance()
 
