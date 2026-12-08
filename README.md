@@ -7,7 +7,7 @@
 [![](https://img.shields.io/badge/Language-R-blue.png)](http://cran.r-project.org/)
 [![](https://img.shields.io/badge/Language-Python-blue.png)](http://python.org/)
 
-<sub>*Last updated 2026-12-07.*</sub>
+<sub>*Last updated 2026-12-08.*</sub>
 
 This Github repo contains all lesson files for *Machine Learning in R
 and Python*. The goal is to impart students with the basic tools to
@@ -54,7 +54,7 @@ Table 1
 | [05 svm](05%20svm//) | `tidymodels`, `kernlab`, `mirai`, `ISLR` |  |
 | [06 trees](06%20trees//) | `tidymodels`, `rpart`, `rpart.plot`, `mirai`, `ISLR`, `scales`, `vip`, `MASS`, `baguette`, `ranger`, `xgboost`, `forcats`, `randomForest`, `glue` |  |
 | [07 explanatory model analysis](07%20explanatory%20model%20analysis//) | `tidymodels`, `tailor`, `kknn`, `ranger`, `patchwork`, `DALEX`, `DALEXtra`, `marginaleffects`, `ISLR`, `datawizard`, `vip`, `randomForest` | `dalex`, `numpy`, `polars`, `ISLP`, `marginaleffects`, `mlfeatures`, `palmerpenguins`, `plotnine`, `sklearn` |
-| [08 clustering](08%20clustering//) | `tidymodels`, `tidyclust`, `MSBMisc`, `tibble`, `Rtsne`, `ggrepel`, `philentropy`, `randomForest`, `cluster`, `fpc`, `pak`, `clusterpval` | `matplotlib`, `numpy`, `pandas`, `seaborn`, `palmerpenguins`, `plotnine`, `scipy`, `sklearn` |
+| [08 clustering](08%20clustering//) | `tidymodels`, `tidyclust`, `tibble`, `Rtsne`, `ggrepel`, `philentropy`, `randomForest`, `cluster`, `fpc`, `pak`, `clusterpval`, `cli`, `generics`, `stats`, `workflows`, `purrr` | `matplotlib`, `polars`, `seaborn`, `statsmodels`, `mlfeatures`, `pandas`, `plotnine`, `scipy`, `sklearn`, `numpy` |
 
 </div>
 
@@ -77,6 +77,7 @@ You can install all the R packages used by running:
       "DALEXtra", # 2.3.1
       "easystats", # 0.7.6
       "finetune", # 1.3.0
+      "generics", # 0.1.4
       "ggrepel", # 0.9.8
       "glmnet", # 5.1
       "glue", # 1.8.1
@@ -87,14 +88,16 @@ You can install all the R packages used by running:
       "MASS", # 7.3-66
       "mirai", # 2.7.3
       "mixOmics", # 6.36.0
-      "github::mattansb/MSBMisc", # 0.0.1.15
       "pak", # 0.11.1
       "patchwork", # 1.3.2
+      "philentropy", # 0.10.1
       "probably", # 1.2.0
       "randomForest", # 4.7-1.2
       "ranger", # 0.18.0
       "rpart.plot", # 3.1.5
+      "Rtsne", # 0.17
       "scales", # 1.4.0
+      "tidyclust", # 0.3.2
       "tidymodels", # 1.5.0
       "tidyverse", # 2.0.0
       "bgreenwell/vip", # 0.5.0.9000
