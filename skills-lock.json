@@ -35,6 +35,13 @@
       "source": "TerminalSkills/skills",
       "sourceType": "github"
     },
+    "tidymodels": {
+      "commit": "ebc3689458a9d69d4ee383f762f83e2e880f5171",
+      "computedHash": "3f7f9ed56fdbfce88e5009e5d2d81a84ef91ca963914ef17a99e082b1f2c4f5c",
+      "skillPath": "users/tabular-data-ml/SKILL.md",
+      "source": "tidymodels/skills",
+      "sourceType": "github"
+    },
     "writing-tidyverse-r": {
       "commit": "f3a6573966bae0e239f5250592035f6064bd69a4",
       "computedHash": "6334e21205e61b3f99a00eabfdbefe414e99925d9dfd15a227e91ecb22a1469d",
