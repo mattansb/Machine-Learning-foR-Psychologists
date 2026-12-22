@@ -1,0 +1,47 @@
+{
+  "skills": {
+    "metaprogramming-rlang": {
+      "commit": "f3a6573966bae0e239f5250592035f6064bd69a4",
+      "computedHash": "b3e2347e53773d33b6b2aa97931e2522cc5fc58400c44033eb7ee00df0a0e3db",
+      "skillPath": "metaprogramming-rlang/SKILL.md",
+      "source": "jeremy-allen/claude-skills",
+      "sourceType": "github"
+    },
+    "optimizing-r": {
+      "commit": "f3a6573966bae0e239f5250592035f6064bd69a4",
+      "computedHash": "5e3a111786ce87944b6f94f8caf017e96fda6adf8df31790963c99d89dc3d857",
+      "skillPath": "optimizing-r/SKILL.md",
+      "source": "jeremy-allen/claude-skills",
+      "sourceType": "github"
+    },
+    "pandas": {
+      "commit": "7e76370418c652bea0e656b351cdc1644b446fee",
+      "computedHash": "d76e5fa8e6c8358c96c239c405d7b95633aafb25eceae7cb3ac51def70123d15",
+      "skillPath": "skills/pandas/SKILL.md",
+      "source": "TerminalSkills/skills",
+      "sourceType": "github"
+    },
+    "polars": {
+      "commit": "2a54e745c96793b10e4db3031af868a507b72d7c",
+      "computedHash": "9d763798fa0e0cf14a9855538c5055ba210cd500787622a787abd4b646117c2d",
+      "skillPath": "skills/polars/SKILL.md",
+      "source": "polars-inc/skills",
+      "sourceType": "github"
+    },
+    "scikit-learn": {
+      "commit": "7e76370418c652bea0e656b351cdc1644b446fee",
+      "computedHash": "f040949becb7d3d76038e4c637457528e9ee9f3040ec9965f0a5be4f3402f00c",
+      "skillPath": "skills/scikit-learn/SKILL.md",
+      "source": "TerminalSkills/skills",
+      "sourceType": "github"
+    },
+    "writing-tidyverse-r": {
+      "commit": "f3a6573966bae0e239f5250592035f6064bd69a4",
+      "computedHash": "6334e21205e61b3f99a00eabfdbefe414e99925d9dfd15a227e91ecb22a1469d",
+      "skillPath": "writing-tidyverse-r/SKILL.md",
+      "source": "jeremy-allen/claude-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
