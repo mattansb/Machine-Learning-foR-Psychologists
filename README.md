@@ -7,7 +7,7 @@
 [![](https://img.shields.io/badge/Language-R-blue.png)](http://cran.r-project.org/)
 [![](https://img.shields.io/badge/Language-Python-blue.png)](http://python.org/)
 
-<sub>*Last updated 2026-12-08.*</sub>
+<sub>*Last updated 2026-12-22.*</sub>
 
 This Github repo contains all lesson files for *Machine Learning in R
 and Python*. The goal is to impart students with the basic tools to
@@ -35,7 +35,7 @@ You will need:
 
 1.  A fresh installation of [**`R`**](https://cran.r-project.org/)
     (preferably 4.5.0+) and [**`Python`**](https://www.python.org/)
-    (preferably 3.13+).
+    (preferably 3.13).
 2.  [Positron](https://positron.posit.co/download)[^3].
 3.  The following packages and modules, listed by lesson:
 
@@ -113,29 +113,34 @@ You can install all the R packages used by running:
 <i>Installing Python Modules 🐍</i>
 </summary>
 
-You can install all the Python modules with the help of the
-[`requirements.txt`](requirements.txt) file:
+The Python environment is managed with
+[`uv`](https://docs.astral.sh/uv/). The modules are listed in
+[`pyproject.toml`](pyproject.toml), and the Python version is pinned in
+`.python-version` to 3.13.
 
-    dalex>=1.8.0
-    imbalanced-learn>=0.13.0
-    ISLP>=0.4.0
-    marginaleffects>=0.3.0
-    matplotlib>=3.10.3
-    mlfeatures>=0.1.2
-    numpy>=2.3.1
-    palmerpenguins>=0.1.4
-    pandas>=3.0.0
-    patsy>=1.0.1
-    plotnine>=0.15.0
-    polars>=1.31.0
-    scikit-learn>=1.6.1
-    scipy>=1.16.0
-    seaborn>=0.13.2
-    statsmodels>=0.15.0
+    dependencies = [
+        "dalex>=1.8.0",
+        "imbalanced-learn>=0.14.2",
+        "islp>=0.4.1",
+        "marginaleffects>=0.6.2",
+        "matplotlib>=3.11.2",
+        "mlfeatures>=0.1.2",
+        "numpy>=2.5.5",
+        "palmerpenguins>=0.1.6",
+        "pandas<3",
+        "patsy>=1.0.3",
+        "plotnine>=0.15.3",
+        "polars>=2.2.0",
+        "scikit-learn>=1.10.0",
+        "scipy>=1.18.1",
+        "seaborn>=0.13.2",
+        "statsmodels>=0.15.0",
+    ]
 
-And then running
+After installing `uv`, you can install the modules by running in the
+terminal:
 
-    pip install -r requirements.txt
+    uv sync
 
 </details>
 

@@ -44,7 +44,7 @@ These topics are taught in the graduate-level course ***Machine Learning for Psy
 
 You will need:
 
-1. A fresh installation of [**`R`**](https://cran.r-project.org/) (preferably 4.5.0+) and [**`Python`**](https://www.python.org/) (preferably 3.13+).
+1. A fresh installation of [**`R`**](https://cran.r-project.org/) (preferably 4.5.0+) and [**`Python`**](https://www.python.org/) (preferably `r readLines(".python-version")`).
 2. [Positron](https://positron.posit.co/download)[^rstudio].
 3. The following packages and modules, listed by lesson:
 
@@ -187,55 +187,25 @@ cat(
 <details>
 <summary><i>Installing Python Modules 🐍</i></summary>
 
-You can install all the Python modules with the help of the [`requirements.txt`](requirements.txt) file:
+The Python environment is managed with [`uv`](https://docs.astral.sh/uv/).
+The modules are listed in [`pyproject.toml`](pyproject.toml),
+and the Python version is pinned in `.python-version` to `r readLines(".python-version")`.
+
 
 ```{r}
-#| label: py-install
-
-reticulate::use_python(
-  fs::path_home("AppData/Local/Programs/Python", "Python313/python.exe"),
-  required = TRUE
-)
-
-imp <- reticulate::import("importlib.metadata")
-
-py_version <- possibly(imp$version, otherwise = "")
-
-py_mdls <- py_mdls |>
-  unlist(recursive = TRUE) |>
-  unique() |>
-  sort()
-
-
-py_mdl_info <- tibble(
-  module = case_match(
-    py_mdls,
-    "sklearn" ~ "scikit-learn",
-    "imblearn" ~ "imbalanced-learn",
-    .default = py_mdls
-  ),
-  version = sapply(module, py_version)
-) |>
-  arrange(module)
-
-
-py_requirements <- py_mdl_info |>
-  arrange(str_to_lower(module)) |>
-  glue_data(
-    "{module}{ifelse(nzchar(py_mdl_info$version), '>=', '')}{version}"
-  ) |>
-  glue_collapse(sep = "\n")
-
-cat(py_requirements)
-
-writeLines(py_requirements, "requirements.txt")
+pyproject.toml <- readLines("pyproject.toml")
+pyproject.toml[
+  which(pyproject.toml == "dependencies = ["):which(pyproject.toml == "]")
+] |>
+  cat(sep = "\n")
 ```
 
-And then running
+After installing `uv`, you can install the modules by running in the terminal:
 
 ```
-pip install -r requirements.txt
+uv sync
 ```
+
 
 </details>
 
