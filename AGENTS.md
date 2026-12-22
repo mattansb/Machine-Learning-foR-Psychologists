@@ -16,8 +16,14 @@ See [README.md](README.md) for the full overview and package lists.
   (explain *why*). Some code intentionally does not work, to teach debugging -
   do not "fix" it unless asked.
 - `README.qmd` renders to `README.md`; edit the `.qmd` and not the `.md`.
-  Package tables and [requirements.txt](requirements.txt) are generated from the scripts, so keep `library()` / `import` statements at the top of scripts (or
-  where first needed).
+  The package tables are generated from the scripts, so keep `library()` /
+  `import` statements at the top of scripts (or where first needed).
+- Python environment is managed with **uv** (Python 3.13, pinned in
+  `.python-version`). Dependencies live in [pyproject.toml](pyproject.toml)
+  (locked in `uv.lock`). Use `uv add <pkg>` / `uv remove <pkg>` / `uv sync` /
+  `uv run <script>`, and do not use `pip install`. When a script imports a new
+  module, add it with `uv add`. `pandas` is kept at `<3` because `dalex`
+  requires it.
 - See [TODO.md](TODO.md) for planned work (e.g. missing Python lessons).
 
 ## R
