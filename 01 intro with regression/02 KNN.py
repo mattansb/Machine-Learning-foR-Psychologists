@@ -74,7 +74,7 @@ neigh5 = KNeighborsRegressor(n_neighbors=5)
 rec = (
     Recipe(target="mpg", features=["weight", "origin", "horsepower"])
     .add(StepDrop(~s.has_role("target") & ~s.has_role("feature")))
-    .add(StepDummy(s.col("origin")))
+    .add(StepDummy("origin"))
 )
 
 # The Yeo–Johnson transformation (a generalization of the Box-Cox

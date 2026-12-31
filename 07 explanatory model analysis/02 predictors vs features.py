@@ -42,9 +42,9 @@ recipe = (
     Recipe(target="Salary", features=X_train.columns)
     # sklearn's RF needs numeric inputs (R's randomForest handles factors)
     .add(StepDummy(s.nominal_features()))
-    .add(StepNormalize(s.col("Hits", "Years", "HmRun")))
-    .add(StepInteract(s.col("Hits", "Years"), keep_original_cols=True))
-    .add(StepPolynomial(s.col("HmRun"), degree=2))
+    .add(StepNormalize(["Hits", "Years", "HmRun"]))
+    .add(StepInteract(["Hits", "Years"], keep_original_cols=True))
+    .add(StepPolynomial("HmRun", degree=2))
 )
 
 rf_spec = RandomForestRegressor(

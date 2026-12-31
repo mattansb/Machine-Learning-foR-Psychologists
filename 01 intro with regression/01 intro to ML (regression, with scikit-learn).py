@@ -188,11 +188,11 @@ preprocessor = (
     .add(StepDrop(~s.has_role("target") & ~s.has_role("feature")))
     # - origin is a categorical variable, so we need to (1) convert it to a
     # factor, and (2) dummy code it
-    .add(StepDummy(s.col("origin")))
+    .add(StepDummy("origin"))
     # - weight is standardized
-    .add(StepNormalize(s.col("weight")))
+    .add(StepNormalize("weight"))
     # - adding an interaction between (standardized) weight and horsepower
-    .add(StepInteract(s.col("horsepower", "weight"), keep_original_cols=True))
+    .add(StepInteract(["horsepower", "weight"], keep_original_cols=True))
 )
 
 # This is quite verbose compared to the formula interface, but will come in

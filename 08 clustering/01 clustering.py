@@ -46,7 +46,7 @@ print(USArrests.select(variables).describe())
 recipe = (
     Recipe()
     # (the state names are not used in the clustering)
-    .add(StepDrop(s.col("state")))
+    .add(StepDrop("state"))
     .add(StepNormalize(s.numeric_features()))
 )
 

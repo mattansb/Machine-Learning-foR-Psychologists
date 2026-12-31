@@ -117,8 +117,8 @@ recipe = (
         ],
     )
     .add(StepDrop(~s.has_role("feature") & ~s.has_role("target")))
-    .add(StepOther(s.col("assigned_room_type")))
-    .add(StepDummy(s.col("children", "assigned_room_type")))
+    .add(StepOther("assigned_room_type"))
+    .add(StepDummy(["children", "assigned_room_type"]))
 )
 
 linreg_pipe = Pipeline(

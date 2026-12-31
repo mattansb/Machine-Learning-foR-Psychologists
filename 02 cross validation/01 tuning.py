@@ -50,7 +50,7 @@ recipe = (
     Recipe(target="wage")
     # Remove logwage - we wouldn't want this! (why?)
     # Remove region - it has a single level
-    .add(StepDrop(s.col("logwage", "region")))
+    .add(StepDrop(["logwage", "region"]))
     # First, dummy code categorical predictors
     .add(StepDummy(s.nominal_features()))
     # Then, standardize ALL predictors (including dummy coded ones)

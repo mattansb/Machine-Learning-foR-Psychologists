@@ -52,7 +52,7 @@ y_test = Hitters_test["Salary"].to_pandas()
 recipe = (
     Recipe(target="Salary", features=X_train.columns)
     .add(StepDummy(s.nominal_features()))
-    .add(StepInteract(s.col("PutOuts", "Walks")))
+    .add(StepInteract(["PutOuts", "Walks"], keep_original_cols=True))
     .add(StepNormalize(s.numeric_features()))
 )
 
@@ -292,7 +292,7 @@ y_test = penguins_test["species"].to_pandas()
 # We'll fit a random forest model:
 recipe = (
     Recipe(target="species", features=X_train.columns)
-    .add(StepDrop(s.col("island")))
+    .add(StepDrop("island"))
     .add(StepImputeMean(s.numeric_features()))
     .add(StepImputeMode(s.nominal_features()))
     # Unlike R's randomForest, sklearn needs numeric inputs
