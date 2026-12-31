@@ -192,6 +192,8 @@ preprocessor = (
     # - weight is standardized
     .add(StepNormalize("weight"))
     # - adding an interaction between (standardized) weight and horsepower
+    # (Note that by default, the original columns are dropped when creating an
+    # interaction term. We can keep them by setting keep_original_cols=True.)
     .add(StepInteract(["horsepower", "weight"], keep_original_cols=True))
 )
 
