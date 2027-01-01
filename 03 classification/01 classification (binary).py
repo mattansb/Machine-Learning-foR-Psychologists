@@ -24,7 +24,7 @@ from sklearn.pipeline import Pipeline
 # Smarket dataset contains daily percentage returns for the S&P 500 stock index
 # between 2001 and 2005 (1,250 days).
 Smarket = pl.from_pandas(load_data("Smarket"))
-print(Smarket.schema)
+display(Smarket.schema)
 # For each date, the following vars were recorded:
 # - Lag1--Lag5 - percentage returns for each of the five previous trading days.
 # - Volume - the number of shares traded on the previous day(in billions).
@@ -36,9 +36,9 @@ print(Smarket.schema)
 # If we are not sure how Direction is coded we can use:
 print(Smarket["Direction"].unique())
 
-print(Smarket["Direction"].value_counts())
+display(Smarket["Direction"].value_counts())
 # The base rate probability:
-print(Smarket["Direction"].value_counts(normalize=True))
+display(Smarket["Direction"].value_counts(normalize=True))
 
 
 # Data Splitting (70%):
@@ -59,7 +59,7 @@ y_test = Smarket_test["Direction"]
 ## 1) Specify the model -------------------------------------------
 
 # For logistic regression in scikit-learn, we use LogisticRegression:
-logit_spec = LogisticRegression(penalty=None)
+logit_spec = LogisticRegression(alpha=0)
 help(LogisticRegression)
 
 
@@ -80,7 +80,7 @@ logit_pipeline = Pipeline(
     ]
 )
 
-print(logit_pipeline)
+display(logit_pipeline)
 
 
 ## 3) Fit the model ---------------------------------------------------
@@ -97,7 +97,7 @@ coef_df = pl.DataFrame(
     }
 )
 print("\nModel coefficients:")
-print(coef_df)
+display(coef_df)
 print(f"Intercept: {classifier.intercept_[0]:.4f}")
 # Or we can...
 
@@ -111,7 +111,7 @@ print("\nFirst 10 class predictions:", y_pred_class[:10])
 # Probability predictions
 y_pred_proba = logit_fit.predict_proba(X_test)
 print("\nFirst 10 probability predictions:")
-print(y_pred_proba[:10])
+display(y_pred_proba[:10])
 # These columns are the probabilistic predictions for each class.
 # They add up to 1 for each row.
 
@@ -120,7 +120,7 @@ print(y_pred_proba[:10])
 labels = ["Down", "Up"]
 cm = confusion_matrix(y_test, y_pred_class, labels=labels)
 print("\nConfusion matrix:")
-print(pl.DataFrame(cm, schema=labels).insert_column(0, pl.Series("", labels)))
+display((pl.DataFrame(cm, schema=labels).insert_column(0, pl.Series("", labels)))
 
 # Calculate metrics
 # In scikit-learn, we need to specify which class is "positive". By default,
@@ -162,7 +162,7 @@ p_roc = (
     + xlim(0, 1)
     + ylim(0, 1)
 )
-p_roc.draw(show=True)
+p_roc.show()
 
 # Or at the Specificity-Sensitivity trade-off:
 # Reshape for plotting
@@ -189,7 +189,7 @@ p_threshold = (
     + xlim(0, 1)
     + ylim(0, 1)
 )
-p_threshold.draw(show=True)
+p_threshold.show()
 # We hope to see these are not just be mirror images of each other...
 
 # And indeed...

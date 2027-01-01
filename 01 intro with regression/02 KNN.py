@@ -23,7 +23,7 @@ from sklearn.preprocessing import (
 
 Auto = pl.from_pandas(load_data("Auto"))
 # The Auto Dataset contains information about cars.
-print(Auto.schema)
+display(Auto.schema)
 # For each car, the following vars were recorded:
 #  - cylinders
 #     Number of cylinders between 4 and 8
@@ -137,7 +137,7 @@ p = (
     + theme_minimal()
     + theme(figure_size=(12, 5))
 )
-p.draw(show=True)
+p.show()
 
 
 ## 3) Fitting the model -------------------------------------------
@@ -165,7 +165,7 @@ p = (
     + theme_minimal()
     + coord_fixed()
 )
-p.draw(show=True)
+p.show()
 
 # Performance metrics
 print(f"R-squared: {r2_score(y_test, y_pred):.3f}")

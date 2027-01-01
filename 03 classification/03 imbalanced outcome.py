@@ -45,13 +45,13 @@ y_test = Caravan_test["Purchase"]
 X_test = Caravan_test.drop(["Purchase"])
 
 
-print(y_train.value_counts(normalize=True))
+display(y_train.value_counts(normalize=True))
 # As we can see, the classes are very unbalanced.
 
 # Note we used a stratified split, so that both the train and test set have
 # about the ~same distribution of classes. This is particularly important with
 # imbalanced data.
-print(y_test.value_counts(normalize=True))
+display(y_test.value_counts(normalize=True))
 
 
 # The worst model ---------------------------------------------------------
@@ -80,7 +80,7 @@ y_pred_proba_null = dummy_model.predict_proba(X_test)
 labels = dummy_model.classes_
 cm_null = confusion_matrix(y_test, y_pred_null, labels=labels)
 print("\nNull model confusion matrix:")
-print(
+display(
     pl.DataFrame(cm_null, schema=labels).insert_column(0, pl.Series("", labels))
 )
 
@@ -213,7 +213,7 @@ metrics_df = pl.DataFrame(
 print("\n" + "=" * 60)
 print("Performance Comparison:")
 print("=" * 60)
-print(metrics_df)
+display(metrics_df)
 print("=" * 60)
 # As we can see, the accuracy (and specificity) have dropped, but sensitivity is
 # higher.
@@ -241,7 +241,7 @@ p_roc = (
     + xlim(0, 1)
     + ylim(0, 1)
 )
-p_roc.draw(show=True)
+p_roc.show()
 
 # Calculate AUC for each method
 for method, y_pred_proba in y_pred_probas.items():

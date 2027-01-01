@@ -30,7 +30,7 @@ from sklearn.pipeline import Pipeline
 Auto = pl.from_pandas(load_data("Auto")).with_columns(
     pl.col(["cylinders", "origin"]).cast(pl.String).cast(pl.Categorical)
 )
-print(Auto.schema)
+display(Auto.schema)
 
 
 ## Data splitting ----------------------------------------
@@ -83,7 +83,7 @@ print("\nModel 1 (Linear Regression - simple):")
 linreg1_results = pl.DataFrame(linreg1_oos).with_columns(
     pl.Series("fold", range(10))
 )
-print(linreg1_results)
+display(linreg1_results)
 
 ### Model 2: Linear regression --------------------------------------------
 
@@ -112,7 +112,7 @@ print("\nModel 2 (Linear Regression - Complex):")
 linreg2_results = pl.DataFrame(linreg2_oos).with_columns(
     pl.Series("fold", range(10))
 )
-print(linreg2_results)
+display(linreg2_results)
 
 
 ### Model 3: KNN --------------------------------------------
@@ -186,7 +186,7 @@ p_tune = (
     + theme_minimal()
     + theme(figure_size=(12, 4))
 )
-p_tune.draw(show=True)
+p_tune.show()
 
 # Selecting by the one-SE rule also protects us from overfitting:
 from utils import OneSERule
@@ -217,7 +217,7 @@ knn_oos = cross_validate(
 
 print("\nModel 3 (KNN):")
 knn_results = pl.DataFrame(knn_oos).with_columns(pl.Series("fold", range(10)))
-print(knn_results)
+display(knn_results)
 
 
 ## Compare the resampled performance ------------------------------------------------
@@ -275,7 +275,7 @@ p = (
     + theme_minimal()
     + theme(figure_size=(14, 5))
 )
-p.draw(show=True)
+p.show()
 
 
 ### Contrast ----------------
@@ -336,7 +336,9 @@ errors_knn = y_train - knn_predictions
 # Create dataframe for plotting
 errors_df = pl.concat(
     [
-        pl.DataFrame({"error": errors_linreg2, "model": "Linear Reg\n(complex)"}),
+        pl.DataFrame(
+            {"error": errors_linreg2, "model": "Linear Reg\n(complex)"}
+        ),
         pl.DataFrame({"error": errors_knn, "model": "KNN"}),
     ]
 )
@@ -358,7 +360,7 @@ p_errors = (
     + theme_minimal()
     + theme(figure_size=(10, 6))
 )
-p_errors.draw(show=True)
+p_errors.show()
 # It seems that the KNN gives more negative errors (tends to overestimate mpg).
 
 # Have we selected a model?
@@ -392,7 +394,7 @@ group_performance = (
     .sort("r2_linreg2")
 )
 print("\nRsq by origin and MPG level (Linear Reg 2):")
-print(group_performance)
+display(group_performance)
 
 # Visualize errors by group
 p_errors_by_group = (
@@ -411,7 +413,7 @@ p_errors_by_group = (
     + theme(figure_size=(10, 6))
 )
 
-p_errors_by_group.draw(show=True)
+p_errors_by_group.show()
 # We can see that the model tends to fail the most for cars from Europe with
 # high MPG, and least for American cars with low MPG.
 
@@ -430,4 +432,4 @@ group_performance_hp = (
     .sort("hp_group")
 )
 print("\nRsq by horsepower group (Linear Reg 2):")
-print(group_performance_hp)
+display(group_performance_hp)

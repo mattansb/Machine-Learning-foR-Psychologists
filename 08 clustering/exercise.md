@@ -18,7 +18,7 @@ wine = load_wine(as_frame=True)
 wine_data = pl.from_pandas(wine.data).with_columns(
     pl.from_pandas(wine.target).cast(pl.String).cast(pl.Categorical)
 )
-print(wine_data.schema)
+display(wine_data.schema)
 ```
 
 1. Build a t-SNE plot based on all columns (minus the true class).

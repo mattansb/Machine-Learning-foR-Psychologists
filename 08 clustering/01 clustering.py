@@ -24,7 +24,7 @@ USArrests = pl.from_pandas(
     sm.datasets.get_rdataset("USArrests", "datasets").data,
     include_index=True,  # the states are the row names
 ).rename({"rownames": "state"})
-print(USArrests)
+display(USArrests)
 
 variables = ["Murder", "Assault", "UrbanPop", "Rape"]
 
@@ -39,7 +39,7 @@ plt.show()
 
 ## Preprocessing -------------------
 
-print(USArrests.select(variables).describe())
+display(USArrests.select(variables).describe())
 # variables are on very different scales.
 # We should re-scale them.
 
@@ -102,7 +102,7 @@ def plot_tsne(series=None):
     )
 
 
-plot_tsne().draw()
+plot_tsne().show()
 # It seems like there are 3 or 4 clumps of high-D (4D in our case) data.
 
 
@@ -196,7 +196,7 @@ km_pipe.set_params(kmeans__n_clusters=4).fit(USArrests)
 km_centroids = pl.DataFrame(
     km_pipe["kmeans"].cluster_centers_, schema=variables
 ).with_row_index("cluster")
-print(km_centroids)
+display(km_centroids)
 # We can now label the clusters based on these centers.
 km_labels = ["High Rural", "Low Rural", "Low Urban", "High Urban"]
 # ... and extract the assignment of observations to each cluster:
@@ -205,13 +205,13 @@ km_cluster = pl.Series(
 )
 
 # Number of observations in each cluster
-print(km_cluster.value_counts())
+display(km_cluster.value_counts())
 
 # Add the cluster labels to the original data:
 USArrests = USArrests.with_columns(km_cluster)
 
 # We can also find the centers on the original scale:
-print(
+display(
     USArrests.group_by("km_cluster")
     .agg(pl.col(variables).mean())
     .sort("km_cluster")
@@ -225,7 +225,7 @@ sns.pairplot(
 plt.show()
 
 # How does this look on our t-SNE plot?
-plot_tsne(USArrests["km_cluster"]).draw()
+plot_tsne(USArrests["km_cluster"]).show()
 
 
 ## More partitioning methods ---------------------------
@@ -289,7 +289,7 @@ hc_cut_h2 = fcluster(hc_complete, t=2, criterion="distance")
 
 # We can also get the cluster centers (on the preprocessed or raw data) - after
 # cutting the tree:
-print(
+display(
     USArrests_z.with_columns(hc_cluster=pl.Series(hc_cut_k4))
     .group_by("hc_cluster")
     .agg(pl.all().mean())
@@ -312,10 +312,10 @@ sns.pairplot(
 plt.show()
 
 # How does this look on our t-SNE plot?
-plot_tsne(hc_cluster).draw()
+plot_tsne(hc_cluster).show()
 
 # Do the methods agree?
-print(
+display(
     crosstab(
         hc_cluster,
         km_cluster,
@@ -378,7 +378,7 @@ sil_km = (
 # (Negative silhouette values indicate that some observations may have been
 # assigned to the wrong cluster.)
 
-print(sil_km.group_by("cluster").agg(pl.col("silhouette_width").mean()))
+display(sil_km.group_by("cluster").agg(pl.col("silhouette_width").mean()))
 # Overall the values are adequate (sil>~0.3), but not amazing (ideally we would
 # want sil>0.5)...
 
@@ -404,7 +404,7 @@ print(sil_km.group_by("cluster").agg(pl.col("silhouette_width").mean()))
 states_info = pl.read_csv("states_vote1981.csv").join(
     USArrests, on="state", how="left"
 )
-print(states_info.head())
+display(states_info.head())
 
 
 # Are the clusters related to voting for Reagan in 1981?
@@ -419,7 +419,7 @@ print(states_info.head())
 
 # Compare cluster means ---------------------------------------------------
 # Looking at the cluster centers form k-means:
-print(km_centroids)
+display(km_centroids)
 # Do the clusters differ on the variables that went into the clustering?
 
 # Do clusters 1 and 2 actually differ on these variables?

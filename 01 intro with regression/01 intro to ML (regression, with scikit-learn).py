@@ -28,7 +28,7 @@ print(Auto.info())
 # - origin
 #     Origin of car (1. American, 2. European, 3. Japanese)
 
-print(Auto.head())
+display(Auto.head())
 # We're interested in predicting gas consumption: MPG (miles per gallon).
 
 
@@ -73,7 +73,7 @@ f = "mpg ~ C(origin) + zscore(weight) * horsepower"
 
 # We can see that all this happens by using the patsy.dmatrices() method:
 y_mf, X_mf = patsy.dmatrices(f, Auto_train, return_type="dataframe")
-print(X_mf.head())
+display(X_mf.head())
 
 
 # The manner the predictors will be used to predict the outcome is determined by
@@ -113,7 +113,7 @@ p = (
     + theme_minimal()
     + coord_fixed()
 )
-p.draw(show=True)
+p.show()
 
 
 # How we assess model performance?
@@ -216,7 +216,7 @@ print(preprocessor.fit(Auto_train))
 
 # We can then use the trained recipe to transform some data into the shape we
 # want - remember that steps are applied sequentially!
-print(preprocessor.fit(Auto_train).transform(Auto_train))
+display(preprocessor.fit(Auto_train).transform(Auto_train))
 # Compare this to the model matrix above
 
 
@@ -238,7 +238,7 @@ linreg_pipe = Pipeline(
         ("regressor", reg),
     ]
 )
-print(linreg_pipe)
+display(linreg_pipe)
 
 
 ## 3) Fitting the model -------------------------------------------
@@ -265,7 +265,7 @@ coef_table = (
         )
     )
 )
-print(coef_table)
+display(coef_table)
 # (Why aren't these exactly the same? How is this related to bias or variance?)
 
 
@@ -289,7 +289,7 @@ p = (
     + theme_minimal()
     + coord_fixed()
 )
-p.draw(show=True)
+p.show()
 
 
 # Assess model performance using R-squared and RMSE:

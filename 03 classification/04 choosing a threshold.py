@@ -39,7 +39,7 @@ X_test = Default_test.drop(["default"])
 y_test = Default_test["default"]
 
 # Check class distribution
-print(y_train.value_counts(normalize=True))
+display(y_train.value_counts(normalize=True))
 
 
 # Fit a model -------------------------------------------------------------
@@ -120,7 +120,7 @@ knn_tuned_tresh = TunedThresholdClassifierCV(
 knn_tuned_tresh.fit(X_train, y_train)
 
 print(f"Cut-off point found at {knn_tuned_tresh.best_threshold_:.3f}")
-print(classification_report(y_test, knn_tuned_tresh.predict(X_test)))
+display(classification_report(y_test, knn_tuned_tresh.predict(X_test)))
 
 
 # Predict (+ adjust) on test set ---------------------------------
@@ -143,7 +143,7 @@ comparison = (
     .sort("Default (0.50)")
 )
 print("\nPrediction comparison:")
-print(comparison)
+display(comparison)
 
 # (But note that probabilistic predictions are unaffected by adjustment)
 print("\nProbabilistic predictions comparison:")

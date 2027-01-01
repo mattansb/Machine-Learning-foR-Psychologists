@@ -150,7 +150,7 @@ p_tune = (
     + theme_minimal()
     + theme(figure_size=(10, 6))
 )
-p_tune.draw(show=True)
+p_tune.show()
 
 ## Finalize the model ----------------------------------------------------
 
@@ -169,9 +169,9 @@ y_pred_proba = knn_fit.predict_proba(X_test)
 
 print("\nFirst rows of predictions:")
 print(" - Class:")
-print(y_pred_class[:5])
+display(y_pred_class[:5])
 print(" - Probs:")
-print(y_pred_proba[:5])
+display(y_pred_proba[:5])
 
 # scikit-learn provides 3 averaging methods for dealing with multiclass
 # predictions:
@@ -253,7 +253,7 @@ p_roc = (
     + xlim(0, 1)
     + ylim(0, 1)
 )
-p_roc.draw(show=True)
+p_roc.show()
 
 # We can get an "average" AUC:
 auc = roc_auc_score(y_test, y_pred_proba, multi_class="ovr")

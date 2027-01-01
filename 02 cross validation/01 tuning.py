@@ -28,7 +28,7 @@ from sklearn.pipeline import Pipeline
 # Wage dataset contains information about wage and other characteristics of 3000
 # male workers in the Mid-Atlantic region.
 Wage = pl.from_pandas(load_data("Wage"))
-print(Wage.schema)
+display(Wage.schema)
 
 # Data Splitting (70%):
 Wage_train, Wage_test = train_test_split(
@@ -63,7 +63,7 @@ knn_pipeline = Pipeline(
     steps=[("preprocessor", RecipeTransformer(recipe)), ("regressor", knn_spec)]
 )
 
-print(knn_pipeline)
+display(knn_pipeline)
 
 
 ## 2) Tune the hyperparameters --------------------------------------------
@@ -127,7 +127,7 @@ knn_tuned.fit(X_train, y_train)
 # Extract the OOS results:
 results_df = pl.DataFrame(knn_tuned.cv_results_)
 print("\nCross-validation results:")
-print(
+display(
     results_df.select(
         "param_regressor__n_neighbors",
         "mean_test_r2",
@@ -170,7 +170,7 @@ p = (
     + theme_minimal()
     + theme(figure_size=(15, 4))
 )
-p.draw(show=True)
+p.show()
 
 
 #### Select hyperparameter values ---------------------

@@ -94,7 +94,7 @@ knn_xplnr = dx.Explainer(
 ### Explain a single prediction ------------------------------
 # Models make predictions. For example, we can see what our model predicts for
 # obs. 44 in the test set (salary is in 1000s of dollars).
-print(knn_model.predict(X_test.iloc[[44]]))
+display(knn_model.predict(X_test.iloc[[44]]))
 
 
 # But why?

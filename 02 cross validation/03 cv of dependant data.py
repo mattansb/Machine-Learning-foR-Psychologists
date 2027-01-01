@@ -23,7 +23,7 @@ from sklearn.pipeline import Pipeline
 hotel_rates = hotels.with_columns(
     pl.col(["country", "assigned_room_type"]).cast(pl.Categorical)
 )
-print(hotel_rates.schema)
+display(hotel_rates.schema)
 
 # This data has *REPEATED MEASURES* from many countries
 print(hotel_rates["country"].n_unique())
@@ -193,7 +193,7 @@ cv_results = (
 )
 
 print("\nComparison of CV approaches:")
-print(cv_results)
+display(cv_results)
 # - Ignoring grouping leads to OVERESTIMATION of model performance
 # - Ignoring grouping leads to UNDERESTIMATION of uncertainty (smaller SE)
 # - The grouped approach gives more realistic estimates!
@@ -238,4 +238,4 @@ p_predictions = (
     + geom_abline(linetype="dashed", size=1)
     + theme_minimal()
 )
-p_predictions.draw(show=True)
+p_predictions.show()
