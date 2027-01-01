@@ -168,7 +168,14 @@ print(Auto_test.height)
 
 ## 2) Specify the model and Preprocessing ---------------------------------
 
-### i. Preprocessing ---------------------------------
+### i. Define outcome + predictors --------------------
+
+preprocessor = Recipe(
+    target="mpg",
+    features=["origin", "weight", "horsepower"],
+)
+
+### ii. Preprocessing ---------------------------------
 
 # sklearn provides the ColumnTransformer() function and transformers from the
 # sklearn.preprocessing module, however the mlfeatures library provides a tidyer
@@ -180,10 +187,7 @@ print(Auto_test.height)
 # https://tidymodels.github.io/mlfeatures/reference/
 # For example, here we want:
 preprocessor = (
-    Recipe(
-        target="mpg",
-        features=["origin", "weight", "horsepower"],
-    )
+    preprocessor
     # (drop unused columns)
     .add(StepDrop(~s.has_role("target") & ~s.has_role("feature")))
     # - origin is a categorical variable, so we need to (1) convert it to a
@@ -216,7 +220,7 @@ print(preprocessor.fit(Auto_train).transform(Auto_train))
 # Compare this to the model matrix above
 
 
-### ii. Define the type of model ---------------------
+### iii. Define the type of model ---------------------
 
 # We want a linear regression model:
 reg = LinearRegression(fit_intercept=True)
