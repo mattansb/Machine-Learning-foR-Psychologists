@@ -3,6 +3,7 @@ name = "machine-learning-for-psychologists"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
+    "adjusttext>=1.4.0",
     "dalex>=1.8.0",
     "imbalanced-learn>=0.14.2",
     "islp>=0.4.1",
