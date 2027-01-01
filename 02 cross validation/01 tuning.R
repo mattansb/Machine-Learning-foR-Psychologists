@@ -1,3 +1,5 @@
+# setwd("02 cross validation/")
+
 library(tidymodels)
 # library(kknn)
 # library(finetune)

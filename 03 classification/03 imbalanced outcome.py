@@ -1,3 +1,5 @@
+# import sys; sys.path.insert(0, "03 classification/")
+
 import polars as pl
 from imblearn.over_sampling import RandomOverSampler
 from imblearn.pipeline import Pipeline  # we need a different pipe!

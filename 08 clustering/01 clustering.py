@@ -1,3 +1,5 @@
+# import sys; sys.path.insert(0, "08 clustering/")
+
 import matplotlib.pyplot as plt
 import polars as pl
 import seaborn as sns

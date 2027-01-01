@@ -1,3 +1,5 @@
+# setwd("08 clustering/")
+
 library(tidymodels)
 library(tidyclust)
 

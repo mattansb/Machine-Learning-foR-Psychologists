@@ -1,3 +1,5 @@
+# setwd("03 classification/")
+
 library(tidymodels)
 # library(kknn)
 

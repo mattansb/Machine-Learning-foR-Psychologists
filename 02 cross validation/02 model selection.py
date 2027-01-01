@@ -1,3 +1,5 @@
+# import sys; sys.path.insert(0, "02 cross validation/")
+
 import numpy as np
 import polars as pl
 from ISLP import load_data

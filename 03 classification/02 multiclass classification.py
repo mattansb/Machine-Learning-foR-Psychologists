@@ -1,3 +1,5 @@
+# import sys; sys.path.insert(0, "03 classification/")
+
 import polars as pl
 from mlfeatures import (
     Recipe,
