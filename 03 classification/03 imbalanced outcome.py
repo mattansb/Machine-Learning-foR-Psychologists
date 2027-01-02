@@ -228,7 +228,7 @@ for method, y_pred_proba in y_pred_probas.items():
     roc_curves.append(pl.DataFrame({"fpr": fpr, "tpr": tpr, "Method": method}))
 roc_df = pl.concat(roc_curves)
 
-p_roc = (
+(
     ggplot(roc_df, aes(x="fpr", y="tpr", color="Method"))
     + geom_line(size=1)
     + geom_abline(intercept=0, slope=1, linetype="dashed", color="gray")
@@ -242,8 +242,7 @@ p_roc = (
     + coord_equal()
     + xlim(0, 1)
     + ylim(0, 1)
-)
-p_roc.show()
+).show()
 
 # Calculate AUC for each method
 for method, y_pred_proba in y_pred_probas.items():

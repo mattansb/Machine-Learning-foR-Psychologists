@@ -148,7 +148,7 @@ fpr, tpr, thresholds = roc_curve(y_test, y_pred_proba[:, 1], pos_label="Up")
 # Create dataframe for plotting
 roc_df = pl.DataFrame({"fpr": fpr, "tpr": tpr, "threshold": thresholds})
 
-p_roc = (
+(
     ggplot(roc_df, aes(x="fpr", y="tpr"))
     + geom_line(size=1, color="blue")
     + geom_abline(intercept=0, slope=1, linetype="dashed", color="gray")
@@ -161,8 +161,7 @@ p_roc = (
     + coord_equal()
     + xlim(0, 1)
     + ylim(0, 1)
-)
-p_roc.show()
+).show()
 
 # Or at the Specificity-Sensitivity trade-off:
 # Reshape for plotting
@@ -176,7 +175,7 @@ roc_long = roc_df.select(
     value_name="value",
 )
 
-p_threshold = (
+(
     ggplot(roc_long, aes(x="threshold", y="value", color="metric"))
     + geom_line(size=1)
     + labs(
@@ -188,8 +187,7 @@ p_threshold = (
     + theme_classic()
     + xlim(0, 1)
     + ylim(0, 1)
-)
-p_threshold.show()
+).show()
 # We hope to see these are not just be mirror images of each other...
 
 # And indeed...

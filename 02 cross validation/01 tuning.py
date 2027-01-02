@@ -24,6 +24,7 @@ from sklearn.model_selection import (
 )
 from sklearn.neighbors import KNeighborsRegressor
 from sklearn.pipeline import Pipeline
+from utils import tidy_cv_results
 
 # The data and problem ----------------------------------------------------
 
@@ -44,7 +45,6 @@ Wage_train, Wage_test = train_test_split(
 ## 1) Specify the model -------------------------------------------
 
 # Define the model
-# Note: we are setting n_neighbors to a placeholder that will later be tuned.
 knn_spec = KNeighborsRegressor()
 
 # Define the preprocessor
@@ -127,43 +127,19 @@ knn_tuned.fit(X_train, y_train)
 #### View results ---------------------
 
 # Extract the OOS results:
-results_df = pl.DataFrame(knn_tuned.cv_results_)
-print("\nCross-validation results:")
 display(
-    results_df.select(
-        "param_regressor__n_neighbors",
-        "mean_test_r2",
-        "mean_test_rmse",
-        "mean_test_mae",
+    tidy_cv_results(knn_tuned).pivot(
+        index="regressor__n_neighbors", on="metric", values="score"
     )
 )
+# Note that all metrics are negative for RMSE and MAE, since they are "loss"
+# metrics - scikit-learn "flips" all loss metrics so "more is better" is true
+# across all metrics.
 
-# We can visualize the tuning results more easily
-results_long = results_df.unpivot(
-    on=["mean_test_r2", "mean_test_rmse", "mean_test_mae"],
-    index=["param_regressor__n_neighbors"],
-    variable_name="metric",
-    value_name="score",
-).with_columns(
-    # Adjust RMSE and MAE to be positive for plotting
-    # (since they were negative for scoring)
-    score=pl.when(pl.col("metric").is_in(["mean_test_rmse", "mean_test_mae"]))
-    .then(-pl.col("score"))
-    .otherwise(pl.col("score")),
-    # Rename metrics for better labels
-    metric=pl.col("metric").replace(
-        {
-            "mean_test_r2": "Rsq",
-            "mean_test_rmse": "RMSE",
-            "mean_test_mae": "MAE",
-        }
-    ),
-)
-
-p = (
+(
     ggplot(
-        results_long,
-        aes(x="param_regressor__n_neighbors", y="score", group="metric"),
+        tidy_cv_results(knn_tuned),
+        aes(x="regressor__n_neighbors", y="score", group="metric"),
     )
     + geom_line()
     + geom_point()
@@ -171,8 +147,7 @@ p = (
     + labs(x="K (neighbors)", y="Metric Value", title="Tuning Results")
     + theme_minimal()
     + theme(figure_size=(15, 4))
-)
-p.show()
+).show()
 
 
 #### Select hyperparameter values ---------------------

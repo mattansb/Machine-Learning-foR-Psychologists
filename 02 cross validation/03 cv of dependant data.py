@@ -232,10 +232,9 @@ pred_df = pl.concat(
     ]
 )
 
-p_predictions = (
+(
     ggplot(pred_df, aes(x="actual", y="predicted", color="approach"))
     + geom_point(alpha=0.6, size=2)
     + geom_abline(linetype="dashed", size=1)
     + theme_minimal()
-)
-p_predictions.show()
+).show()

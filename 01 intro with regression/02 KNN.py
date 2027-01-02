@@ -129,15 +129,14 @@ plot_df = pl.DataFrame(
     }
 )
 
-p = (
+(
     ggplot(plot_df, aes(x="Horsepower", fill="Type"))
     + geom_histogram(bins=30, alpha=0.7, show_legend=False)
     + facet_wrap("~Type", scales="free")
     + scale_fill_manual(values=["skyblue", "pink"])
     + theme_minimal()
     + theme(figure_size=(12, 5))
-)
-p.show()
+).show()
 
 
 ## 3) Fitting the model -------------------------------------------
@@ -157,15 +156,14 @@ y_test = Auto_test["mpg"]
 y_pred = knn_pipe.predict(X_test)
 
 plot_data = pl.DataFrame({"y_pred": y_pred, "y_test": y_test})
-p = (
+(
     ggplot(plot_data, aes(x="y_test", y="y_pred"))
     + geom_point()
     + geom_abline(linetype="dashed", size=1)
     + labs(x=r"Estimated: $\hat{mpg}$", y="Truth: mpg")
     + theme_minimal()
     + coord_fixed()
-)
-p.show()
+).show()
 
 # Performance metrics
 print(f"R-squared: {r2_score(y_test, y_pred):.3f}")

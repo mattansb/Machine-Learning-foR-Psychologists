@@ -361,7 +361,7 @@ rf_importance = pl.DataFrame(
     + scale_x_discrete(limits=rf_importance["feature"])
     + geom_col()
     + coord_flip()
-)
+).show()
 
 
 # But we can still use the permutation method:
@@ -390,7 +390,7 @@ rf_xplnr.model_profile(
         aes("bill_length_mm", "body_mass_g", color="species"),
     )
     + geom_point()
-)
+).show()
 
 
 # marginaleffects gives us the probabilities for ALL the classes at once

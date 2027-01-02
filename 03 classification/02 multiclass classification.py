@@ -27,6 +27,7 @@ from sklearn.model_selection import (
 )
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import Pipeline
+from utils import tidy_cv_results
 
 # This script demonstrates how we might assess a multiclass-classification
 # model.
@@ -119,26 +120,10 @@ tune_results = GridSearchCV(
 tune_results.fit(X_train, y_train)
 
 # Visualize tuning results
-results_long = (
-    pl.DataFrame(tune_results.cv_results_)
-    .unpivot(
-        on=[
-            "mean_test_sensitivity_macro",
-            "mean_test_specificity_macro",
-            "mean_test_accuracy",
-        ],
-        index="param_classifier__n_neighbors",
-        variable_name="metric",
-        value_name="value",
-    )
-    # Clean up metric names
-    .with_columns(pl.col("metric").str.replace("mean_test_", ""))
-)
-
-p_tune = (
+(
     ggplot(
-        results_long,
-        aes(x="param_classifier__n_neighbors", y="value", color="metric"),
+        tidy_cv_results(tune_results),
+        aes(x="classifier__n_neighbors", y="score", color="metric"),
     )
     + geom_line(size=1)
     + geom_point(size=3)
@@ -151,8 +136,7 @@ p_tune = (
     + expand_limits(y=[0, 1])
     + theme_minimal()
     + theme(figure_size=(10, 6))
-)
-p_tune.show()
+).show()
 
 ## Finalize the model ----------------------------------------------------
 
@@ -240,7 +224,7 @@ for i, cls in enumerate(classes):
     roc_curves.append(pl.DataFrame({"fpr": fpr, "tpr": tpr, "species": cls}))
 roc_df = pl.concat(roc_curves)
 
-p_roc = (
+(
     ggplot(roc_df, aes(x="fpr", y="tpr", color="species"))
     + geom_line(size=1)
     + geom_abline(intercept=0, slope=1, linetype="dashed", color="gray")
@@ -254,8 +238,7 @@ p_roc = (
     + coord_equal()
     + xlim(0, 1)
     + ylim(0, 1)
-)
-p_roc.show()
+).show()
 
 # We can get an "average" AUC:
 auc = roc_auc_score(y_test, y_pred_proba, multi_class="ovr")

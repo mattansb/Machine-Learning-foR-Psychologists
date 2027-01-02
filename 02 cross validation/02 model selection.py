@@ -17,6 +17,7 @@ from sklearn.model_selection import (
 )
 from sklearn.neighbors import KNeighborsRegressor
 from sklearn.pipeline import Pipeline
+from utils import tidy_cv_results
 
 # Read more about model comparisons using resampling here:
 # https://www.tmwr.org/compare
@@ -152,33 +153,12 @@ knn_tuner = GridSearchCV(
 
 knn_tuner.fit(X_train, y_train)
 
-# Visualize tuning results
-results_knn = (
-    pl.DataFrame(knn_tuner.cv_results_)
-    .unpivot(
-        on=["mean_test_r2", "mean_test_mae"],
-        index=["param_regressor__n_neighbors"],
-        variable_name="metric",
-        value_name="score",
-    )
-    .with_columns(
-        # Adjust RMSE and MAE to be positive for plotting
-        # (since they were negative for scoring)
-        score=pl.when(pl.col("metric").is_in(["mean_test_mae"]))
-        .then(-pl.col("score"))
-        .otherwise(pl.col("score")),
-        # Rename metrics for better labels
-        metric=pl.col("metric").replace(
-            {
-                "mean_test_r2": "Rsq",
-                "mean_test_mae": "MAE",
-            }
-        ),
-    )
-)
 
-p_tune = (
-    ggplot(results_knn, aes(x="param_regressor__n_neighbors", y="score"))
+# Visualize tuning results
+(
+    ggplot(
+        tidy_cv_results(knn_tuner), aes(x="regressor__n_neighbors", y="score")
+    )
     + geom_line(size=1)
     + geom_point(size=3)
     + facet_wrap("~ metric", scales="free_y")
@@ -187,8 +167,7 @@ p_tune = (
     )
     + theme_minimal()
     + theme(figure_size=(12, 4))
-)
-p_tune.show()
+).show()
 
 # Selecting by the one-SE rule also protects us from overfitting:
 from utils import OneSERule
@@ -255,7 +234,7 @@ cv_summary = cv_results_long.group_by(["model", "metric"]).agg(
 )
 
 # Plot:
-p = (
+(
     ggplot(cv_results_long, aes(x="model", y="score"))
     + facet_wrap("~ metric", scales="free_y")
     # fold-data
@@ -276,8 +255,7 @@ p = (
     + labs(x="Model", y="Value", title="Cross-validation results across folds")
     + theme_minimal()
     + theme(figure_size=(14, 5))
-)
-p.show()
+).show()
 
 
 ### Contrast ----------------
@@ -345,7 +323,7 @@ errors_df = pl.concat(
     ]
 )
 
-p_errors = (
+(
     ggplot(errors_df, aes(x="error", fill="model"))
     + geom_histogram(
         aes(y=after_stat("density")), bins=30, alpha=0.6, position="identity"
@@ -361,8 +339,7 @@ p_errors = (
     )
     + theme_minimal()
     + theme(figure_size=(10, 6))
-)
-p_errors.show()
+).show()
 # It seems that the KNN gives more negative errors (tends to overestimate mpg).
 
 # Have we selected a model?
@@ -399,7 +376,7 @@ print("\nRsq by origin and MPG level (Linear Reg 2):")
 display(group_performance)
 
 # Visualize errors by group
-p_errors_by_group = (
+(
     ggplot(
         train_with_preds, aes(x="origin", y="error_linreg2", fill="high_mpg")
     )
@@ -413,9 +390,7 @@ p_errors_by_group = (
     )
     + theme_minimal()
     + theme(figure_size=(10, 6))
-)
-
-p_errors_by_group.show()
+).show()
 # We can see that the model tends to fail the most for cars from Europe with
 # high MPG, and least for American cars with low MPG.
 

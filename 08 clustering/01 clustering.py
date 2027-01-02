@@ -160,19 +160,23 @@ km_tuner = GridSearchCV(
 )
 km_tuner.fit(USArrests)
 
-tuning_results = pl.DataFrame(km_tuner.cv_results_).select(
-    pl.col("param_kmeans__n_clusters").alias("num_clusters"),
-    "mean_test_sse_within",
-    "mean_test_silhouette",
+tuning_results = (
+    pl.DataFrame(km_tuner.cv_results_)
+    .select(
+        pl.col("param_kmeans__n_clusters").alias("num_clusters"),
+        "mean_test_sse_within",
+        "mean_test_silhouette",
+    )
+    .rename(lambda col: col.removeprefix("mean_test_"))
 )
 
 ## Elbow method: drop in within-cluster variance:
 (
-    ggplot(tuning_results, aes("num_clusters", "mean_test_sse_within"))
+    ggplot(tuning_results, aes("num_clusters", "sse_within"))
     + geom_line()
     + geom_point()
     + scale_x_continuous(breaks=range(1, 11))
-)
+).show()
 # Note that, the elbow method is sometimes ambiguous (like here).
 
 ## Average silhouette method: Measures the quality of a clustering - how well
@@ -180,13 +184,13 @@ tuning_results = pl.DataFrame(km_tuner.cv_results_).select(
 # a good clustering.
 (
     ggplot(
-        tuning_results.drop_nulls("mean_test_silhouette"),
-        aes("num_clusters", "mean_test_silhouette"),
+        tuning_results.drop_nulls("silhouette"),
+        aes("num_clusters", "silhouette"),
     )
     + geom_line()
     + geom_point()
     + scale_x_continuous(breaks=range(1, 11))
-)
+).show()
 
 # Let's go with 4 clusters, which seems to be a reasonable choice here
 km_pipe.set_params(kmeans__n_clusters=4).fit(USArrests)
@@ -376,7 +380,7 @@ sil_km = (
     + coord_flip()
     # (the observations' ids are meaningless, so remove them)
     + theme(axis_text_y=element_blank(), axis_ticks_major_y=element_blank())
-)
+).show()
 # (Negative silhouette values indicate that some observations may have been
 # assigned to the wrong cluster.)
 
@@ -416,7 +420,7 @@ display(states_info.head())
     + geom_violin()
     + scale_y_continuous(name="% margin voted for Reagan")
     + coord_flip()
-)
+).show()
 # What can we learn from this?
 
 # Compare cluster means ---------------------------------------------------

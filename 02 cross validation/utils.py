@@ -1,3 +1,25 @@
+import polars as pl
+import polars.selectors as cs
+
+
+def tidy_cv_results(tuned):
+    """Mean CV scores of a fitted GridSearchCV (with "r2" and "rmse" scorers) as
+    a polars DataFrame: one column per tuned parameter (`params`, given without
+    the "param_" prefix), plus `Rsq` and `RMSE` (RMSE made positive)."""
+    return (
+        pl.DataFrame(tuned.cv_results_)
+        .select(cs.starts_with("param_") | cs.starts_with("mean_test_"))
+        .unpivot(
+            on=cs.starts_with("mean_test_"),
+            index=cs.starts_with("param_"),
+            variable_name="metric",
+            value_name="score",
+        )
+        .rename(lambda col: col.removeprefix("param_"))
+        .with_columns(pl.col("metric").str.replace("mean_test_", ""))
+    )
+
+
 # From:
 # https://scikit-learn.org/stable/auto_examples/model_selection/plot_grid_search_refit_callable.html
 

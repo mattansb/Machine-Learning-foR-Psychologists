@@ -105,15 +105,14 @@ Auto_test["mpg_pred"] = model.predict(Auto_test)
 plot_data = pd.DataFrame(
     {"mpg_pred": Auto_test.mpg_pred, "mpg": Auto_test.mpg.values}
 )
-p = (
+(
     ggplot(plot_data, aes(x="mpg", y="mpg_pred"))
     + geom_point()
     + geom_abline(linetype="dashed", size=1)
     + labs(x="mpg", y="predicted")
     + theme_minimal()
     + coord_fixed()
-)
-p.show()
+).show()
 
 
 # How we assess model performance?
@@ -281,15 +280,14 @@ y_pred = linreg_pipe.predict(X_test)
 
 # Plot estimated values vs truth
 plot_data = pl.DataFrame({"y_pred": y_pred, "y_test": y_test})
-p = (
+(
     ggplot(plot_data, aes(x="y_test", y="y_pred"))
     + geom_point()
     + geom_abline(linetype="dashed", size=1)
     + labs(x="mpg", y="predicted")
     + theme_minimal()
     + coord_fixed()
-)
-p.show()
+).show()
 
 
 # Assess model performance using R-squared and RMSE:
