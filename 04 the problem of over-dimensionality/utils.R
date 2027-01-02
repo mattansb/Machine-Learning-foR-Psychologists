@@ -1,31 +1,3 @@
-predict.regsubsets <- function(
-  object,
-  newdata,
-  id = NULL,
-  select = c("adjr2", "cp", "bic")
-) {
-  cl <- object$call
-  cl[[1]] <- quote(stats::lm)
-  cl[!names(cl) %in% c(formalArgs(stats::lm), "")] <- NULL
-  lm_object <- eval.parent(cl)
-
-  X_newdata <- model.matrix(
-    terms(lm_object),
-    newdata,
-    contrasts.arg = object$contrasts
-  )
-
-  if (is.null(id)) {
-    select <- match.arg(select)
-    v <- summary(object)[[select]]
-    id <- switch(select, adjr2 = which.max(v), cp = , bic = which.min(v))
-  }
-
-  b <- coef(object, id = id)
-
-  as.vector(X_newdata[, names(b), drop = FALSE] %*% b)
-}
-
 plot_glmnet_coef <- function(mod, s = 0, show_intercept = FALSE, ...) {
   b <- glmnet::coef.glmnet(mod, s = sort(unique(c(0, s))), ...) |>
     as.matrix() |>

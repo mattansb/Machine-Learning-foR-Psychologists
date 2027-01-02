@@ -7,7 +7,7 @@
 [![](https://img.shields.io/badge/Language-R-blue.png)](http://cran.r-project.org/)
 [![](https://img.shields.io/badge/Language-Python-blue.png)](http://python.org/)
 
-<sub>*Last updated 2026-12-22.*</sub>
+<sub>*Last updated 2027-01-02.*</sub>
 
 This Github repo contains all lesson files for *Machine Learning in R
 and Python*. The goal is to impart students with the basic tools to
@@ -50,7 +50,7 @@ Table 1
 | [01 intro with regression](01%20intro%20with%20regression//) | `ISLR`, `tidymodels`, `stats`, `patchwork`, `kknn` | `numpy`, `pandas`, `patsy`, `polars`, `statsmodels`, `ISLP`, `plotnine`, `scipy`, `mlfeatures`, `sklearn` |
 | [02 cross validation](02%20cross%20validation//) | `tidymodels`, `kknn`, `finetune`, `ISLR`, `mirai`, `glue`, `modeldata`, `patchwork`, `datasets`, `tune`, `performance` | `polars`, `ISLP`, `mlfeatures`, `plotnine`, `sklearn`, `numpy` |
 | [03 classification](03%20classification//) | `tidymodels`, `ISLR`, `stats`, `parameters`, `kknn`, `mirai`, `themis`, `patchwork`, `modeldata`, `probably`, `desirability2`, `forcats`, `dplyr`, `purrr` | `numpy`, `polars`, `ISLP`, `mlfeatures`, `plotnine`, `sklearn`, `palmerpenguins`, `imblearn` |
-| [04 the problem of over-dimensionality](04%20the%20problem%20of%20over-dimensionality//) | `tidymodels`, `leaps`, `ISLR`, `MASS`, `insight`, `glmnet`, `mirai`, `tidyr`, `vip`, `kknn`, `mixOmics`, `pak`, `parsnip`, `stats`, `tibble`, `ggplot2`, `hardhat` |  |
+| [04 the problem of over-dimensionality](04%20the%20problem%20of%20over-dimensionality//) | `tidymodels`, `abess`, `ISLR`, `MASS`, `insight`, `glmnet`, `mirai`, `tidyr`, `vip`, `kknn`, `mixOmics`, `pak`, `parsnip`, `tibble`, `ggplot2`, `hardhat` | `matplotlib`, `numpy`, `polars`, `abess`, `ISLP`, `mlfeatures`, `plotnine`, `sklearn` |
 | [05 svm](05%20svm//) | `tidymodels`, `kernlab`, `mirai`, `ISLR` |  |
 | [06 trees](06%20trees//) | `tidymodels`, `rpart`, `rpart.plot`, `mirai`, `ISLR`, `scales`, `vip`, `MASS`, `baguette`, `ranger`, `xgboost`, `forcats`, `randomForest`, `glue` |  |
 | [07 explanatory model analysis](07%20explanatory%20model%20analysis//) | `tidymodels`, `tailor`, `kknn`, `ranger`, `patchwork`, `DALEX`, `DALEXtra`, `marginaleffects`, `ISLR`, `datawizard`, `vip`, `randomForest` | `dalex`, `numpy`, `polars`, `ISLP`, `marginaleffects`, `mlfeatures`, `palmerpenguins`, `plotnine`, `sklearn` |
@@ -77,13 +77,13 @@ You can install all the R packages used by running:
       "DALEXtra", # 2.3.1
       "easystats", # 0.7.6
       "finetune", # 1.3.0
+      "abess", # 0.4.11
       "generics", # 0.1.4
       "ggrepel", # 0.9.8
       "glmnet", # 5.1
       "glue", # 1.8.1
       "ISLR", # 1.4
       "kknn", # 1.4.1
-      "leaps", # 3.2
       "marginaleffects", # 1.0.0
       "MASS", # 7.3-66
       "mirai", # 2.7.3
@@ -119,6 +119,8 @@ The Python environment is managed with
 `.python-version` to 3.13.
 
     dependencies = [
+        "abess>=0.4.11",
+        "adjusttext>=1.4.0",
         "dalex>=1.8.0",
         "imbalanced-learn>=0.14.2",
         "islp>=0.4.1",

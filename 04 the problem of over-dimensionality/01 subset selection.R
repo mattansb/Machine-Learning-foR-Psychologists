@@ -1,8 +1,6 @@
-# setwd("04 the problem of over-dimensionality/")
-
 library(tidymodels)
 
-library(leaps) # ONLY AVAILABLE FOR REGRESSION
+library(abess) # Best Subset Selection (regression, classification, and more)
 
 # Recommendation: read "Feature Selection Overview" on caret website:
 # https://topepo.github.io/caret/feature-selection-overview.html
@@ -12,7 +10,7 @@ library(leaps) # ONLY AVAILABLE FOR REGRESSION
 
 # Hitters Dataset: Baseball Data from the 1986 and 1987 seasons
 data("Hitters", package = "ISLR")
-ISLR::Hitters
+?ISLR::Hitters
 Hitters <- Hitters |> drop_na(Salary)
 # A data frame with 263 observations of major league players on the following 20
 # variables.
@@ -32,64 +30,58 @@ Hitters.train <- training(splits)
 # Our data is REALLY SMALL such that splitting the data to train and test might
 # leave us with very small datasets.
 
+## Preprocessing:
+# The methods below (from a "classic" statistics approach) work with a numeric
+# design matrix, so we dummy code the categorical predictors up front.
+rec <- recipe(Salary ~ ., data = Hitters.train) |>
+  step_dummy(all_nominal_predictors())
+
 # Best Subset Selection Method --------------------------------------
 
 # We will see how to fit Best Subset Selection. Best Subset Selection is
 # generally better than the stepwise/forward/backward methods since it is less
 # biased.
 
-# We can use the {leaps} package to preform Best Subset Selection based on Cp,
-# adj-R2, or BIC.
+# We can use the {abess} package to preform Best Subset Selection based on CV or
+# information criteria (AIC, BIC, etc.). We're doing a linear regression, but
+# the package can also be used for logistic regression, and more.
+?abess
 
-regfit.full <- regsubsets(Salary ~ ., data = Hitters.train)
-summary(regfit.full)
+
+rec_prepped <- prep(rec, training = Hitters.train) # "train" the preprocessing recipe
+
+regfit.full <- abess(
+  Salary ~ .,
+  data = bake(rec_prepped, new_data = Hitters.train),
+  family = "gaussian",
+  support.size = 1:19,
+  tune.type = "aic"
+)
+
+regfit.full
+
 # Outputs the best set of variables for each model size up to the best
-# 8-variable model (8 is the default).
-# An asterisk indicates the variable is included in the corresponding model.
-
-# If we want we can fit in this data up to a 19-variable model (and not 8) using
-# the nvmax option.
-regfit.full <- regsubsets(Salary ~ ., data = Hitters.train, nvmax = 19)
-summary(regfit.full)
+# 19-variable model.
+# A dot (.) indicates the variable is excluded in the corresponding model.
+coef(regfit.full)
 
 # Let's get a closer look on the statistics of this output:
-reg.summary <- summary(regfit.full)
-names(reg.summary)
-# The summary() function also returns R2 (rsq), RSS, adjusted R2 (adjr2), Cp,
-# and BIC. We can examine these statistics to select the best overall model.
-reg.summary_df <- data.frame(nv = 1:19, reg.summary[2:6]) |>
-  pivot_longer(cols = -nv, names_to = "Index", values_to = "value") |>
-  group_by(Index) |>
-  mutate(
-    is_best = value ==
-      ifelse(Index %in% c("rsq", "adjr2"), max(value), min(value))
-  )
+plot(regfit.full, type = "tune")
 
-ggplot(reg.summary_df, aes(nv, value)) +
-  facet_wrap(~Index, scales = "free", ncol = 3) +
-  geom_line() +
-  geom_point(aes(shape = is_best), size = 3, fill = "red") +
-  scale_shape_manual("Best?", values = c(20, 23)) +
-  scale_x_continuous(breaks = 1:19, minor_breaks = NULL)
-# For instance, we see that R2 increases from 32% for 1-variable model, to
-# almost 55%, for 19-variables model. As expected, the R2 increases
-# monotonically as more variables are included - but this is not the case for
-# adjusted R2.
-# Based on BIC, we would select a 5-var model.
-coef(regfit.full, id = 5)
-# Based on Adj. R2 and on Cp, we would select a 9-var model.
-coef(regfit.full, id = 9)
-
+# How many features were selected?
+regfit.full$best.size
+coef(regfit.full, support.size = regfit.full$best.size)
+# Non-dot coefficients are in the selected model.
 
 ## Assess performance on test set ---------------------------------
 
-# the leaps package doesn't provide a predict method for `regsubsets` objects.
-# Se we will define one ourselves
-source("utils.R")
-
 Hitters.test <- testing(splits)
 
-Hitters.test$pred_bss <- predict(regfit.full, newdata = Hitters.test, id = 9)
+Hitters.test$pred_bss <- predict(
+  regfit.full,
+  newx = bake(rec_prepped, new_data = Hitters.test),
+  support.size = regfit.full$best.size
+)[, 1]
 
 Hitters.test |> rsq(truth = Salary, estimate = pred_bss)
 # Not bad!

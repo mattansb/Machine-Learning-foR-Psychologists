@@ -64,6 +64,7 @@ ridge_wf <- workflow(preprocessor = rec, spec = ridge_spec)
 ## Tune ------------------------------------
 
 # Let's tune the PENALTY.
+# Let's choose a range for lambda values.
 ridge_grid <- grid_regular(
   penalty(range = c(-2, 7)), # values on the log10 scale
 
@@ -83,8 +84,6 @@ ridge_tuned <- tune_grid(
   # Default metrics: rsq, rmse
 )
 
-# Let's choose a range
-# for lambda values.
 autoplot(ridge_tuned) + scale_x_log10()
 
 (best_ridge <- select_best(ridge_tuned, metric = "rmse"))
